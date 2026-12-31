@@ -46,8 +46,10 @@ void (*volatile video_came)(void);
 volatile unsigned video_pictures, screen_drawn;
 
 static const core_app *app;
-static wchar_t app_dir[300];                            /* "...\0x000000F1\app\" */
+static wchar_t app_dir[300];                            /* "...\0x000000F2\app\" */
 static volatile int wanted;                             /* the picture is wanted on the screen */
+static volatile int place_full;                         /* the shell last gave us full view (carplay_place) */
+static volatile int resume_wanted;                      /* picture was wanted when full view was left; resume on return */
 static volatile int running;                            /* 0 idle, 1 receiver working, 2 ended badly */
 static volatile int fingers_wanted = 2;
 static DWORD changed_at;                                /* when the receiver last said something new */
@@ -170,10 +172,16 @@ void screen_draw(void)
     if (!hw::broken.get()) { hw::broken.put(e); LOGE("[host] the picture cannot be drawn: %u", e); }
 }
 
-int carplay_place(int place, int x, int y, int w, int h)
+/* The picture's place, worked out afresh whenever anything it depends on may have changed.
+ * 0.5.2S did this only in carplay_place, which the shell calls on a layout change: at that
+ * moment the iPhone was not connected yet, so watching stayed 0 and carplay_w/h stayed 0.
+ * The shell's beat re-asks only when carplay_w/h change, so after the phone connected
+ * nothing ever turned the picture on: QML hid the dashboard (live==2) and paint(false)
+ * drew nothing over it -- a black screen. klusekP's own view re-works this every 20 ms
+ * (watch() in their main.cpp); the beat below now does the same. */
+static int apply_place()
 {
-  (void)x; (void)y; (void)w; (void)h;
-  const bool full = place == PLACE_FULL;
+  const bool full = place_full != 0;
   if (shared::area)
     __atomic_store_n(&shared::area->place, full ? shared::Whole : shared::Hidden, __ATOMIC_RELEASE);
   const bool live = full && wanted && running == 1 && shared::area && shared::area->status.now && !hw::ended.get() && !hw::broken.get();
@@ -181,7 +189,9 @@ int carplay_place(int place, int x, int y, int w, int h)
                                         shared::area ? __atomic_load_n(&shared::area->confirmed, __ATOMIC_ACQUIRE) : 0);
   hw::where = hw::Rect{ FULL_X, 1024 - FULL_Y - FULL_H, FULL_W, FULL_H };
   hw::tile.put(0);
-  hw::across.put(shared::MainWidth);
+  /* as upstream watch(): a phone that negotiated the wide canvas is cut to the centre part */
+  hw::across.put(shared::area && shared::area->status.mainWidth == shared::Canvas && shared::area->across == shared::Canvas
+                     ? shared::Canvas : shared::MainWidth);
   hw::motion.takes.put(video.decode);
   if (video.show != (watching.get() != 0)) {
     watching.put(video.show);
@@ -191,6 +201,16 @@ int carplay_place(int place, int x, int y, int w, int h)
   carplay_w = video.show ? FULL_W : 0;
   carplay_h = video.show ? FULL_H : 0;
   return video.show ? 1 : 0;
+}
+int carplay_place(int place, int x, int y, int w, int h)
+{
+  (void)x; (void)y; (void)w; (void)h;
+  place_full = place == PLACE_FULL;
+  /* Leaving full view hides the picture but keeps the session (carplay_show(0) from
+   * onFullChanged); live stays LIVE_YES, so without this the dashboard stays hidden
+   * behind a black screen on return, with no tile to tap. Resume what was wanted. */
+  if (place_full && resume_wanted && running == 1) { wanted = 1; resume_wanted = 0; LOG("[host] back in full view, CarPlay too"); }
+  return apply_place();
 }
 
 /* ---- the receiver's life ---- */
@@ -225,16 +245,19 @@ static void start_receiver()
 void carplay_stop(void)
 {
   wanted = 0;
+  resume_wanted = 0;
   if (shared::area && running == 1) shared::area->stop = 1;
   running = 0;
   carplay_live = LIVE_NO;
   carplay_link = LINK_READY;
+  apply_place();
   LOG("[host] receiver stopped");
 }
 void carplay_show(int on)
 {
-  if (on) { wanted = 1; start_receiver(); }
-  else wanted = 0;                                      /* hidden, not ended: music and the DIM map go on */
+  if (on) { wanted = 1; resume_wanted = 0; start_receiver(); }
+  else { if (wanted && running == 1) resume_wanted = 1; wanted = 0; }  /* hidden, not ended: music and the DIM map go on */
+  apply_place();
 }
 void carplay_end(void) { if (running == 1 && shared::area) shared::area->stop = 1; }
 void carplay_resize(void) {}
@@ -257,6 +280,7 @@ void carplay_fingers(int fingers)
 {
   fingers_wanted = fingers >= 2 ? 2 : 1;
   keep_mark(L"two-fingers", fingers_wanted == 2);
+  keep_mark(L"one-finger", fingers_wanted < 2);         /* remembered; a fresh install has neither mark and defaults to two */
   pinch_state = fingers_wanted < 2 ? PINCH_OFF : seen.now ? PINCH_TWO : PINCH_WAITS;
 }
 void dim_map(int rate)
@@ -273,7 +297,7 @@ static DWORD beat(void *)
 {
   unsigned pictures = 0;
   for (;;) {
-    Sleep(200);
+    Sleep(20);                                          /* upstream watch() cadence: fresh pictures and place changes */
     if (!shared::area) continue;
     shared::area->window = GetTickCount() | 1;
     shared::area->seen = wanted;
@@ -309,6 +333,8 @@ static DWORD beat(void *)
       if (carplay_live != LIVE_NO) carplay_live = LIVE_NO;
       carplay_route = 0;
     }
+    if (running != 1) resume_wanted = 0;
+    apply_place();                                      /* the phone may have connected since the shell last asked */
     const unsigned decoded = hw::motion.decoded.get();
     if (decoded != pictures) {
       pictures = decoded;
