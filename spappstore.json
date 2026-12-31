@@ -11,8 +11,8 @@
       "summary": "Lysview dashboard, WEX fuel, vehicle status; CarPlay core by klusekP/SensusCarPlay (full screen + DIM map, pinch). IHU 3.2 wired beta. Uninstall other CarPlay apps first.",
       "author": "Zephyre195, klusekP, Volvo Connect S",
       "url": "packages/0x000000F1-0.5.2S.zip",
-      "size": 2928954,
-      "sha256": "70488c43f4b5a8906b3a65029f51bdcbcd561d9d1da99c7ee88696c9908aea21",
+      "size": 2928958,
+      "sha256": "fc9404f8232b138b09854ad0ed5c62f4d8b7d4048fab72fc2b9fb11445ffac6f",
       "ihu": [
         "3.2"
       ],
