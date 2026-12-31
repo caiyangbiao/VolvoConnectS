@@ -1,8 +1,27 @@
-VolvoConnectS. Copyright (c) 2026 klusekP. GNU General Public License v3.0 or later (LICENSE.txt). No warranty.
-Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI), GPL-3.0-or-later.
-Host adapted from AYastrebov sensus-apps Stopwatch and Slint Showcase, MIT (LICENSE-host.txt).
-Runtime from OpenIHU by X119, MIT (LICENSE-sdk.txt).
-Build tools, division runtime, firewall layout, car sound, microphone, driver display, Bluetooth and hotspot from SensusAndroidAutoPlus by aaayd, GPL-3.0.
-Checksum of the radio's DiPO.exe from Sensus-CarPlay-Core by nis057489.
-Cryptography: BearSSL by Thomas Pornin, MIT (LICENSE-bearssl.txt). Ed25519 after TweetNaCl, public domain.
-Source: https://github.com/klusekP/VolvoConnectS-Source
+Lysview | Personal, noncommercial project
+Experimental. Not affiliated with Volvo, Apple or Google.
+
+Copyright (C) 2026 Zephyre195
+Copyright (C) 2026 aaayd (https://github.com/aaayd): the window, log, H.264, video decoder and drawing code come from
+SensusAuto 0.1.0-beta and SensusMirror 0.2.2-beta (https://github.com/aaayd/SPAppstore-Repo, branch beta).
+60 pictures a second, drawing on arrival and the faster copy: Copyright (C) 2026 nis057489, from CarPlay Core
+(https://github.com/nis057489/Sensus-CarPlay-Core, GNU General Public License version 2).
+
+This program is free software: GNU General Public License version 2, see GPL-2.0.txt. It comes without any warranty.
+Its source code goes with every copy, or is offered where the copy came from.
+
+Auto.exe is a separate program: Android Auto+ 3.1.0 by aaayd and contributors, changed in December 2026 to run without its window. GNU General Public
+License version 3, see "GPL-3.0 (Auto.exe).txt" and "Auto.exe third party.md". It includes BearSSL by Thomas Pornin (MIT) and the H.264 decoder of
+FFmpeg 7.1.6 (GNU Lesser General Public License 2.1 or later). Its head unit certificate is the public one of aasdk.
+
+The small runtime and CE build tools are by X119 and OpenIHU contributors: see openihu.txt (MIT).
+Credit to sls13n for Sensus Qt interface research (MIT).
+OpenIHU also showed that CarPlay can fill a Sensus screen, and what size in millimetres it needs.
+
+No vehicle software, CarPlay implementation or Qt libraries are included.
+
+ca.pem is Mozilla's list of certificate authorities, as the Python package certifi has it: Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/.
+How a site is registered with the unit was found by aaayd for SPAppstore.
+JPEG pictures are decoded by stb_image by Sean Barrett and others (public domain, https://github.com/nothings/stb).
+
+Chinese interface font: subset of Noto Sans CJK SC (Google), SIL Open Font License 1.1, https://openfontlicense.org
