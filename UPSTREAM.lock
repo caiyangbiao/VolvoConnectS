@@ -1,4 +1,4 @@
-# Volvo Connect S upstream
-klusekP/SensusCarPlay-Source 2f72a7c  # 1.0.20-beta core, GPL-3.0
-# Dual-repo releases: VolvoConnectfull ships 0.x.y Full, VolvoConnectS ships 0.x.yS, same version numbers, separate releases per repo.
-# 0.5.2S: Lysview shell from Volvo Connect Full 0.5.1 (Zephyre195/lysviewv2.0), klusekP receiver behind view/adapter interface (klusek/adapter.cpp).
+# Upstream commits merged (2026-12-31) — Volvo Connect S 0.4.1S, local build only
+Zephyre195/lysviewv2.0 811669f  # Lysview shell (via Volvo Connect Full 0.4.1, byte-identical QML)
+nis057489/Sensus_Fullscreen_Carplay a12ed15  # Full 0.4.1 merge base (shell/WEX/EN-中文/day-night); nis CarPlay core NOT used in S
+klusekP/SensusCarPlay-Source 2f72a7c  # SensusCarPlay 1.0.20-beta receiver core (GPL-3.0, based on LIVI by Lasse Heitgres)
