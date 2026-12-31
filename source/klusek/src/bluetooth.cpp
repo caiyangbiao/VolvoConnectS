@@ -17,13 +17,13 @@ extern "C" int ihu_main(void) {
     for(int level=0;level<2;level++) { if(level) n--; while(n>0 && base[n-1]!=L'\\') n--; }
     base[n]=0;
     SetLastError(0);
-    CreateMutexW(0,FALSE,L"VolvoConnectSBluetoothRun");
+    CreateMutexW(0,FALSE,L"VolvoConnectSF2BluetoothRun");
     if(GetLastError()==183) return 1;
     check::path(file,base,L"bluetooth.txt");
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] VolvoConnectS 0.5.1S (klusekP SensusCarPlay 1.0.20-beta core)");
+    ihu_log(L"[bluetooth] VolvoConnectS 0.4.1S (klusekP SensusCarPlay 1.0.20-beta core)");
     static const wchar_t *const reports[]={L"bluetooth.txt"};
     live::begin(base,reports,1,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
