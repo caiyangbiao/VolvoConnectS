@@ -103,7 +103,7 @@ static bool early() { return GetTickCount()<180000; }
 static HANDLE alone() {
     for(int i=0;;i++) {
         SetLastError(0);
-        HANDLE only=CreateMutexW(0,FALSE,L"VolvoConnectSReceiverRun");
+        HANDLE only=CreateMutexW(0,FALSE,L"VolvoConnectSF2ReceiverRun");
         if(GetLastError()!=183) return only ? only : INVALID_HANDLE_VALUE;
         if(only) CloseHandle(only);
         if(i==30) return 0;
@@ -142,7 +142,7 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] VolvoConnectS 0.5.2S (klusekP SensusCarPlay 1.0.20-beta core)%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] VolvoConnectS 0.4.1S (klusekP SensusCarPlay 1.0.20-beta core)%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
