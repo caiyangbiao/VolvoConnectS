@@ -1,0 +1,3 @@
+# Volvo Connect S upstream
+klusekP/SensusCarPlay-Source 2f72a7c  # 1.0.20-beta core, GPL-3.0
+# Dual-repo releases: VolvoConnectfull ships 0.x.y Full, VolvoConnectS ships 0.x.yS, same version numbers, separate releases per repo.
