@@ -2,33 +2,5 @@
   "format": 1,
   "name": "Volvo Connect S",
   "discoverable": true,
-  "apps": [
-    {
-      "id": "0x000000F1",
-      "name": "Volvo Connect S",
-      "version": "0.5.2S",
-      "versionCode": 2,
-      "summary": "Lysview dashboard, WEX fuel, vehicle status; CarPlay core by klusekP/SensusCarPlay (full screen + DIM map, pinch). IHU 3.2 wired beta. Uninstall other CarPlay apps first.",
-      "author": "Zephyre195, klusekP, Volvo Connect S",
-      "url": "packages/0x000000F1-0.5.2S.zip",
-      "size": 2928958,
-      "sha256": "fc9404f8232b138b09854ad0ed5c62f4d8b7d4048fab72fc2b9fb11445ffac6f",
-      "ihu": [
-        "3.2"
-      ],
-      "icon": "images/0x000000F1.png",
-      "versions": [
-        {
-          "version": "0.5.1S",
-          "versionCode": 1,
-          "url": "packages/0x000000F1-0.5.1S.zip",
-          "size": 395056,
-          "sha256": "b46f4ac46467252ac4401c698c5c15eaeb9194bab1843f64f20fb36f3c5d2f38",
-          "ihu": [
-            "3.2"
-          ]
-        }
-      ]
-    }
-  ]
+  "apps": []
 }
