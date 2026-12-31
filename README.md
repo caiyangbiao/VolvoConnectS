@@ -1,5 +1,15 @@
 # Volvo Connect S
 
+> **⚠️ Withdrawn (2026-12-31):** 0.5.1S/0.5.2S do not work and have been
+> removed pending a fix. No version is offered here right now. If S is
+> installed in the car, uninstall it in Homebrew; Volvo Connect Full
+> 0.4.1 in caiyangbiao/VolvoConnectfull is the current working version.
+>
+> **⚠️ 已下架（2026-12-31）：** 0.5.1S/0.5.2S 不能用，已移除待修复。
+> 本 repo 目前不提供任何版本。车上若已装 S，请在 Homebrew 里卸载；
+> 当前可用版本是 caiyangbiao/VolvoConnectfull 的 Full 0.4.1。
+
+
 A Homebrew repository for Volvo Sensus IHU 3.2 head units.
 
 **Volvo Connect S is the same app as Volvo Connect Full — Lysview dashboard,
