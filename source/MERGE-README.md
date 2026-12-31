@@ -57,3 +57,28 @@ Status: clean compile, 127-file pkg, QML brace check passed. NOT tested in a car
 - Allowlist adds wmd.wexonline.com (view/online.c + Online.qml sites). fetch() gained method/body/headers.
 - Version 17 / 2.2.2. Outputs: homebrew/packages/0x000000B9-2.2.2.zip, homebrew/spappstore.json,
   build/usb/Lysview_v2.2.2.vbf (ZZ). Clean compile, 127-file pkg. NOT tested in a car.
+
+## Volvo Connect S 0.4.1S — 2026-12-31 (local build, not published)
+Base is Volvo Connect Full **0.4.1** exactly (QML byte-identical to the 0.4.1
+package; dashboard, WEX fuel, EN/中文, day/night, settings, Android Auto,
+browser; **no** 0.5.0 Vehicle Status page), with only the CarPlay core
+replaced by klusekP/SensusCarPlay's independent receiver
+(klusek/adapter.cpp + VolvoConnectSReceiver.exe, upstream 2f72a7c /
+1.0.20-beta). New PackageID **0x000000F2** (0x000000F1 was the withdrawn
+0.5.1S/0.5.2S and is not reused), Version 3 / 0.4.1S, VBF letters MK.
+QML diff vs 0.4.1 is main.qml only: connect/stop wording, tile tap ends the
+receiver (command 7), picture-size choice disabled (receiver is always full
+view), and the CarPlay touch area is a MultiPointTouchArea sending two
+fingers with their place (pinch-to-zoom, on by default; Settings > Phones
+toggle persists via data\one-finger / two-fingers marks).
+Black-screen fix vs 0.5.2S: the adapter now re-works the picture place every
+20 ms (apply_place(), as upstream watch() does) instead of only on a layout
+change, when the iPhone was not connected yet and watching/carplay_w/h stayed
+0 forever. Shared-memory/mutex/firewall names carry an F2 suffix so a
+still-running withdrawn F1 receiver cannot block this one.
+Build: `../../.venv/bin/python build.py usb MK`. NOT tested in a car.
+Uninstall Volvo Connect Full / old Volvo Connect S (F1) / other CarPlay
+apps first; settings do not carry over (new app ID).
+Leaving full view keeps the session; returning to full view resumes the
+picture (resume_wanted in adapter.cpp) instead of a black screen with the
+dashboard hidden behind live==2.
