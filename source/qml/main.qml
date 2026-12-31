@@ -1,530 +1,531 @@
+// Lysview - the dashboard with the car, the setup, a browser, a game, and the place for the phone's picture.
+//
+// The window covers all 768 x 1024 pixels, see-through; view/shell.cpp sets the properties below. 748 x 856 of it are the app's in
+// full view. view/screen.c draws the phone's picture over this page.
 import QtQuick 2.0
 
 Item {
-    id: root
+    id: plane
     width: 768; height: 1024
-    property int placeX: 0
-    property int placeY: 0
-    property int placeWidth: 0
-    property int placeHeight: 0
-    property int banner: 0
-    property int full: 0
-    property int resizeEnabled: 0
-    property int tileVideo: 0
-    property int touchWide: 748                          // what the right edge of the picture is for the phone
-    property int videoWidth: 0
-    property int videoHeight: 0
-    property int videoY: 0
-    // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
-    // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
-    property string version: "1.0.20 beta"
-    property int activePane: 0
-    property int nativeHost: 0
-    property int running: 0
-    property int ms: 0
-    property int step: 0
-    property int problem: 0
-    property int wall: 0
-    property int shownToPhone: 0
-    property int phone: 0
-    property int asked: 0
-    property int joined: 0
-    property int paired: 0
-    property int verified: 0
-    property int chip: 0
-    property int session: 0
-    property int offers: 0
-    property int live: 0
-    property int mainPictures: 0
-    property int mainWidth: 0
-    property int mainHeight: 0
-    property int mapPictures: 0
-    property int mapWidth: 0
-    property int mapHeight: 0
-    property int exported: 0
-    property int now: 0
-    property int playing: 0
-    property int mainError: 0
-    property int mapDecoder: 0
-    property int mapDrawn: 0
-    property int mapDisplay: 0
-    property int soundKind: 0
-    property int sounded: 0
-    property int soundError: 0
-    property int wiped: 0
-    property int sure: 0
-    // Copying the radio's libraries: 1 it goes on, 2 done, 3 no stick, 4 failed
-    property int libraries: 0
-    property int libraryDone: 0
-    property int libraryCount: 0
-    property int libraryKept: 0
-    property int libraryCopying: 0
-    property string libraryGuide: libraries===1 ? (libraryCopying ? "Copying to the USB stick" : "Reading the radio programs")+(libraryCount ? ": "+libraryDone+" of "+libraryCount : "")+". Keep the stick in and this screen open." :
-        libraries===2 ? "Saved "+libraryKept+" of "+libraryCount+" files. You can remove the USB stick." :
-        libraries===3 ? "No USB stick found. Plug one in and tap again." : "The radio programs could not be copied. The report on the USB stick says why."
-    // CarPlay without a cable: 1 it works, 2 it is over, 3 it broke off. How far it came over Bluetooth;
-    // the car's hotspot: 1 ready, 2 not told, 3 it does not go on; knocks: 1 our answer is lost, 2 the phone got through;
-    // far: 1 a guest of the hotspot answers the radio, 2 the iPhone was found there, 4 it agreed to connect
-    property int blue: 0
-    property int blueStep: 0
-    property int blueError: 0
-    property int hotspot: 0
-    property int knocks: 0
-    property int far: 0
-    property string blueGuide: "Wireless test: "+(blue===1 ?
-        (now ? (mainPictures ? "it works, CarPlay runs without a cable." : "the iPhone is connected, waiting for the picture.") : live ? "the iPhone disconnected. It may come again." : joined ? "the iPhone has reached us over Wi-Fi. Unlock it and allow CarPlay." :
-         blueStep<2 ? "starting." : blueStep===2 ? "on the iPhone turn Bluetooth off and on. If nothing happens in a minute, remove the car there and pair it again." :
-         blueStep<7 ? "the iPhone is talking to us. Please wait." :
-         blueStep===7 ? (hotspot===2 || hotspot===3 ? "please open the car’s Wi-Fi hotspot settings and turn the hotspot on." : "the iPhone wants the Wi-Fi, getting the car’s hotspot ready.") :
-         far>=4 ? "the iPhone agreed to connect. Unlock it and wait." : far>=2 ? "the iPhone was found on the hotspot, asking it to connect." : "check that the iPhone is on the car’s hotspot, then wait.") :
-        (mainPictures ? "success, CarPlay ran without a cable." : live ? "the iPhone connected, but no picture came." : joined ? "the iPhone reached us over Wi-Fi, but did not finish." :
-         blue===3 ? "it stopped unexpectedly." :
-         blueStep<2 ? "the car did not let us in, error "+blueError+"." : blueStep===2 ? "the iPhone did not come." :
-         blueStep<5 ? "the iPhone came, but did not accept us." : blueStep===5 ? "the iPhone accepted us, but not the signature." :
-         blueStep===6 ? "the iPhone accepted us, but did not ask for CarPlay." : blueStep===7 ? "the car did not give us its hotspot." :
-         knocks===1 ? "the iPhone called us over Wi-Fi, but our answer did not get back." : far>=4 ? "the iPhone agreed to connect, but did not reach us." : far>=2 ? "the iPhone was found on the hotspot, but did not agree to connect." : far===1 ? "a device on the hotspot answered, but no iPhone with CarPlay." : "nothing on the hotspot answered the radio.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test)."))
-    Timer { running: !!sure; interval: 5000; onTriggered: sure=0 }
-    onRunningChanged: sure=0
-    signal wantsFullScreen()
-    signal probe(int what)
-    property bool over: running>1
-    property string guide: running===4 ? "The receiver did not start." :
-        running===3 ? "The receiver stopped unexpectedly. Save the report to a USB stick (Settings, Test)." :
-        running===2 ? (problem ? "The receiver could not begin." : live ? "Disconnected." : joined ? "The iPhone joined but did not finish connecting." : phone ? "The iPhone was found but did not connect." : "The car did not see the iPhone.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test).") :
-        running===1 ? (step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
-                       now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : soundError ? "iPhone connected, but the car's sound output does not work. Trying again." : "iPhone connected.") :
-                       live ? "The iPhone disconnected. Plug it in again or stop the receiver." :
-                       joined ? "The iPhone is connecting. Unlock it and allow CarPlay." :
-                       phone ? "Calling the iPhone. Unlock it and allow CarPlay." :
-                               "Now unlock the iPhone and plug it in with a cable.") :
-        "Unplug the iPhone, then tap Connect."
-    // 0 waiting, 1 good, 2 bad
-    function none(text) { return over ? text : "waiting" }
-    function row(name,good,bad,yes,no) { return [name, good ? yes : bad ? no : none("not reached"), good ? 1 : bad ? 2 : 0] }
-    property var rows: [
-        row("Car firewall", wall===1, wall, "open", "error "+(wall&65535)),
-        row("Our receiver", shownToPhone===1, shownToPhone || problem, "announced", "error "+(problem || (shownToPhone&65535))),
-        row("iPhone", asked>=200 && asked<300, asked, "accepted the call", asked===1 ? "no answer" : "refused: "+asked),
-        row("Connection to us", joined, false, "yes", ""),
-        row("Pairing", verified===1, verified===2 || paired===2, "done", "rejected"),
-        row("Apple authorisation", chip>0 && chip<65536, chip>=65536, "signed", "chip did not sign"),
-        row("Sound", sounded, false, soundKind===1 ? "music" : soundKind===2 ? "speech" : "received", ""),
-        row("Centre picture", mainPictures && !mainError, mainError, mainWidth+" × "+mainHeight+"   •   "+mainPictures, "error "+mainError),
-        row("Driver display map", mapDrawn && !mapDecoder && !mapDisplay, mapDecoder || mapDisplay, "drawn   •   "+mapDrawn, mapDisplay ? "display error "+mapDisplay : "decoder error "+(mapDecoder&65535))
-    ]
-    // What the driver display shows of the phone's map (cluster.h)
-    property int mapView: 0
-    property int mapSide: 0
-    property int mapEta: 1
-    property int mapSize: 0
-    property int mapZoom: 5
-    property int mapSong: 0
-    property int autoStart: 0
-    property int oldMusic: 0                             // music goes the way it did before 1.0.7
-    property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
-    property bool big: !!full || !nativeHost
-    property int page: 0                                 // 0 the first screen, 1 settings, 2 test, 3 driver display
-    property bool settings: big && page>0
-    onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
-    property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
-    // Keep graphics static and use the system font on the head unit.
-    property color surface: "#1c1c1e"
-    property color secondary: "#b1b1ba"
-    property color accent: "#64b2ff"
-    property color warning: "#ffb340"
-    property color positive: "#42df80"
-    property bool failed: running===3 || running===4 || (running===2 && !live) ||
-                          !!mainError || blue===3 || libraries>=3
-    property string headline: libraries && running!==1 && blue!==1 ?
-                                  ["", "Saving files", "Files saved", "USB drive needed", "Copy failed"][libraries] :
-                              blue ? (blue===1 ? "Wireless test" : "Test complete") :
-                              running===1 ? (step<2 ? "Getting ready" :
-                                  now ? (mainError ? "Display unavailable" : "Connected") :
-                                  live ? "Disconnected" : joined || phone ? "Connecting" : "Plug in your iPhone") :
-                              failed ? "Connection failed" : running ? "Disconnected" : "Connect your iPhone"
-    property string actionText: running===1 ? "Stop" : running ? "Reconnect" : "Connect"
-    property bool canConnect: libraries!==1 && exported!==4 && blue!==1 && (running!==1 || step>1)
 
-    // The radio owns this part of the tile. All controls stay below it.
-    Rectangle {
-        objectName: "header"
-        visible: !!activePane && banner>0
-        // All of the part where the touches are the radio's. Icon and words stand in line with those of the radio's tiles above
-        x: placeX; y: placeY-banner; width: placeWidth; height: Math.max(0,banner-6)
-        color: "#17171d"; clip: true
-        Rectangle { objectName: "logoField"; width: 160; height: parent.height; color: "#2a2c34" }
-        Image { objectName: "logo"; x: 80-width/2; anchors.verticalCenter: parent.verticalCenter; width: Math.min(106,parent.height-8); height: width; smooth: true; source: "logo.png" }
-        Text {
-            objectName: "headerText"
-            x: 172; anchors.verticalCenter: parent.verticalCenter
-            font.pixelSize: 40; color: "white"; text: "Volvo Connect S"
-        }
+    property int safeX: 0
+    property int safeY: 0
+    property int safeWidth: 0
+    property int safeHeight: 0
+    property int freeY: 0                         // on the home screen a banner of the unit covers what is above
+    property int layoutState: 0                   // 3: a place on the home screen, 4: full view
+    property int car: 0                           // the car's CarPlay program. -2: another one than we know, -1: out of reach, 0: not found yet, 1: there, 2: with an iPhone
+    property int size: 0                          // 0: the car's own, 1: full once the iPhone is unplugged, 2: full, 3: the car's own once it is unplugged
+    property int live: 0                          // 0: no, 1: the iPhone is asked, 2: its picture is there, below 0: why it ended
+    property int pictureHeight: 0                 // of the iPhone's picture while it is on the screen
+    signal fullScreenAsked()
+    signal command(int what, int value)           // 1: picture size, value 1 full and 0 the car's own; 2: show CarPlay, 0 ends it; 3: a finger comes down on it; 8: everything in the car is shut now; 10 to 18: the browser (view/web.h); 20: the look, 22: the colour of the buttons; 45: what the owner chose, letter by letter; 30: Android Auto on or off, 31: whether its picture's page is open, 32 to 36: Android.qml, 37: a button beside the knob, 60 to 63: a finger on its picture (auto/link.h)
+    property int webState: 0                      // the browser's, see Browser.qml
+    property int webProgress: 0
+    property int webTyping: 0
+    property string webUrl: ""
+    property string webTitle: ""
+    property int android: 0                       // Android Auto's program: 0 off, 1 on, 2 it ends, -1 it has ended by itself; the others: Android.qml
+    property int androidStage: 0                  // 6: Android Auto runs on the phone
+    property int androidPicture: 0                // 1: the phone sends its picture
+    property bool androidShown: false             // it is on the screen
+    property int androidBad: 0
+    property int androidFps: 30
+    property int androidSize: 100
+    property string androidHead: ""
+    property string androidDetail: ""
+    property string androidName: ""
+    property string carSays: ""                   // see Car.qml
+    property int look: 0                          // 0 as the car has it, 1 light, 2 dark
+    property int picture: 0                       // 1: the owner's own picture of the car is in the app's data, from a USB stick (view/start.c)
+    property int accent: 0                        // the colour of the buttons, see Theme.qml
+    property int granted: 0                       // these three: see Online.qml
+    property string at: ""
+    property string kept: ""
+    property string chosen: ""                    // the owner's choices, view/online.c keeps them: the apps in the bar in their order | weather | fuel | welcome, 0: not wanted
+    property var choices: chosen.split("|")
+    property string lang: choices[4] === "zh" ? "zh" : "en"   // interface language, kept in choices[4]
+    function tr(en, zh) { return lang === "zh" ? zh : en }
+    FontLoader { id: cjk; source: "cjk.ttf" }              // subset Noto Sans CJK SC (TrueType glyf outlines: the unit's old Qt/GDI cannot load CFF OpenType, which showed Chinese as boxes in 0.4.0)
+    property string fontFamily: cjk.status === FontLoader.Ready && cjk.name !== "" ? cjk.name : "Noto Sans CJK SC, Microsoft YaHei, SimSun, sans-serif"
+    property var apps: chosen === "" ? Object.keys(all) : choices[0].split(",").filter(function (a) { return all[a] !== undefined })
+    property var all: ({ android: [plane.tr("Android", "安卓"), "phone"], web: [plane.tr("Browser", "浏览器"), "web"], news: [plane.tr("News", "新闻"), "news"], wiki: [plane.tr("Wikipedia", "维基百科"), "wiki"], game: [plane.tr("Lights off", "关灯游戏"), "game"] })
+    function wants(which) { return choices[which] !== "0" }          // 1 weather, 2 fuel, 3 the welcome
+    function choose(which, value) {
+        var c = [apps.join(","), wants(1) ? 1 : 0, wants(2) ? 1 : 0, wants(3) ? 1 : 0, lang, choices[5] || 0]
+        c[which] = value
+        var s = c.join("|")
+        command(45, 0); for (var i = 0; i < s.length; i++) command(45, s.charCodeAt(i)); command(45, -1)
+        chosen = s
     }
+    function flip(app) { choose(0, (apps.indexOf(app) < 0 ? apps.concat(app) : apps.filter(function (a) { return a !== app })).join(",")) }
+    property int tab: 0                           // of the settings: 0 look, 1 home, 2 the phone, 3 the car
+    property int dim: 0
+    property int dimRate: 0
+    property int dimChip: 0
+    property int route: 0
+    property int pinch: 0
+    property int lent: 0
+    property var tabs: [plane.tr("Look", "外观"), plane.tr("Home", "主页"), plane.tr("Phones", "手机"), plane.tr("Car", "车辆"), plane.tr("CarPlay", "CarPlay")]
+    function openTab(which) { tab = which; page = "setup" }
+    property int pace: 220                        // ms that a page takes to come
+    Theme { id: theme; accent: plane.accent < accents.length ? plane.accent : 0; day: plane.look === 1 || plane.look === 0 && carPage.day }
+
+    Online {
+        id: online
+        objectName: "online"
+        granted: plane.granted; at: plane.at
+        awake: plane.full && !plane.showing && !plane.androidShown && (plane.page === "home" || plane.page === "weather" || plane.page === "fuel" || plane.page === "town")
+        page: plane.page
+        onCommand: plane.command(what, value)
+    }
+    onKeptChanged: online.kept = kept
+    property string townFor: "home"               // the page that asked for a town
+
+    property bool large: size === 1 || size === 2 // what is wanted
+    property bool full: layoutState === 4
+    property bool showing: full && live === 2
+    property date now: new Date()
+    Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: true; onTriggered: plane.now = new Date() }
+
+    property string page: "home"                  // what full view shows: "home" the dashboard, "setup", "game", "web", "car", "android" Android Auto's settings, "aa" its picture
+    onPageChanged: {
+        if (page !== "web") browser.close()
+        if (!greeting.running) come.restart()
+        if (mirrors !== (page === "aa")) { mirrors = !mirrors; if (mirrors) fresh = false; command(31, mirrors ? 1 : 0) }
+    }
+    property bool mirrors: false
+    property bool fresh: false                    // an Android phone has connected, and its picture was not shown yet
+    function offer() { if (fresh && full && !showing && (page === "home" || page === "android")) page = "aa" }
+    onAndroidStageChanged: { fresh = androidStage === 6; offer(); if (androidStage !== 6 && page === "aa") page = "android" }
+    onAndroidPictureChanged: if (!androidPicture && page === "aa") page = "android"      // left in the phone's own menu
+    onShowingChanged: if (showing) page = "home"
+    function go(site) { page = "web"; browser.open(site) }
+    onFullChanged: if (!full) { page = "home"; command(2, 0) } else if (!greeted) { greeted = true; if (wants(3)) greeting.restart(); offer() } else offer()      // so the app always opens on its dashboard
+
+    property bool greeted: false                  // once for each start: the headlamps come on, then the car, then the rest
+    SequentialAnimation {
+        id: greeting
+        ScriptAction { script: { lamps.opacity = 0; vehicle.opacity = 0; wall.opacity = 0; pages.opacity = 0 } }
+        NumberAnimation { target: lamps; property: "opacity"; to: 1; duration: plane.pace * 3; easing.type: Easing.InQuad }
+        ParallelAnimation {
+            NumberAnimation { targets: [vehicle, wall]; property: "opacity"; to: 1; duration: plane.pace * 4; easing.type: Easing.OutQuad }
+            SequentialAnimation { PauseAnimation { duration: plane.pace * 2 } NumberAnimation { target: pages; property: "opacity"; to: 1; duration: plane.pace * 2 } }
+        }
+        NumberAnimation { target: lamps; property: "opacity"; to: 0; duration: plane.pace * 3 }
+    }
+    NumberAnimation { id: come; target: pages; property: "opacity"; from: 0; to: 1; duration: plane.pace }
+
+    // a door, the boot, a tyre or the fuel: told on top of every page for some seconds, and whenever it changes
+    property string alarm: carPage.alarm
+    onAlarmChanged: if (alarm !== "") away.restart(); else away.stop()
+    property int told: 9000                       // ms
+    Timer { id: away; interval: plane.told }
+
+    property string why: live === -1 ? plane.tr("The car's CarPlay picture was not found.", "未找到车辆的 CarPlay 画面。") : live === -2 ? plane.tr("The car's CarPlay program did not answer.", "车辆的 CarPlay 程序无响应。")
+                       : live === -3 ? plane.tr("The iPhone sent no picture.", "iPhone 未发送画面。") : live === -4 ? plane.tr("The car has no second video decoder free.", "车辆没有空闲的第二视频解码器。") : ""
+    property string note: {                       // what the CarPlay tile has no room for
+        if (car === -2) return plane.tr("This car has another CarPlay program. Nothing was changed.", "此车是另一套 CarPlay 程序，未做任何更改。")
+        if (car === -1) return plane.tr("The car's CarPlay program is out of reach. Nothing was changed.", "无法访问车辆的 CarPlay 程序，未做任何更改。")
+        if (live === 1) return plane.tr("Waiting for the iPhone. Connect it with the cable.", "等待 iPhone，请用线连接。")
+        if (live < 0) return why
+        if (car === 1 && waiting) return plane.tr("Now connect the iPhone with the cable. CarPlay opens here.", "现在用线连接 iPhone，CarPlay 会在这里打开。")
+        return car === 2 && size !== 2 && size !== 3 ? plane.tr("Opens small for now. For full view, unplug the iPhone and connect it again.", "暂时小画面。全屏请拔下 iPhone 再重新连接。") : ""
+    }
+    property string carplay: car < 0 ? plane.tr("Not available", "不可用") : live === 1 ? plane.tr("Tap to stop", "点按停止") : live < 0 ? plane.tr("Tap to try again", "点按重试") : car === 0 ? plane.tr("One moment", "稍等") : car === 2 ? plane.tr("iPhone connected", "iPhone 已连接") : waiting ? plane.tr("Waiting for iPhone", "等待 iPhone") : plane.tr("Tap, then connect iPhone", "点按后连接 iPhone")
+    property bool waiting: false                  // CarPlay was tapped before the iPhone was there
+    onCarChanged: if (car !== 1) waiting = false
+
+    property string next: {
+        if (car < 0) return plane.tr("Nothing was changed. CarPlay goes on as the car has it.", "未做更改，CarPlay 保持原车方式。")
+        if (live < 0) return plane.tr("If it stays like this, unplug the iPhone and connect it again.", "如果一直这样，拔下 iPhone 再重新连接。")
+        if (size === 1) return plane.tr("Leave Volvo Connect S open, unplug the iPhone and connect it again. Then it has the full size.", "保持 Volvo Connect S 打开，拔下 iPhone 再连接，即可全屏。")
+        if (size === 3) return plane.tr("Leave Volvo Connect S open, unplug the iPhone and connect it again. Then it has the car's own size.", "保持 Volvo Connect S 打开，拔下 iPhone 再连接，恢复原车大小。")
+        if (size === 2) return plane.tr("Use CarPlay only in Volvo Connect S now. The car's own CarPlay view can stay black until you choose the car's size and connect the iPhone again.", "现在只在 Volvo Connect S 里用 CarPlay。原车 CarPlay 界面可能黑屏，直到你选回原车大小并重新连接 iPhone。")
+        return plane.tr("Full size is remembered and set each time Volvo Connect S starts, until you choose the car's size.", "全屏会被记住，每次启动 Volvo Connect S 自动设置，直到你选回原车大小。")
+    }
+
     Rectangle {
-        id: pane
-        visible: activePane || !nativeHost
-        x: placeX; y: placeY
-        width: placeWidth || root.width; height: placeHeight || root.height
-        color: !big && banner && !tileVideo ? "#17171d" : "#09090b"; radius: !big && banner ? 26 : 0; clip: true
+        id: box
+        objectName: "box"
+        visible: plane.safeWidth > 0
+        x: plane.safeX; y: plane.freeY
+        width: plane.safeWidth; height: plane.safeY + plane.safeHeight - plane.freeY
+        clip: true
+        color: theme.surface
+
         Item {
-            visible: big
-            width: parent.width; height: 100
-            Image { visible: !settings; x: 22; y: 10; width: 80; height: 80; source: "logo.png" }
-            Text {
-                x: settings ? 36 : 104; anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: settings ? 40 : 30; font.bold: true; color: "white"
-                text: settings ? "Settings" : "Volvo Connect S"
+            anchors.fill: parent
+            visible: !plane.showing && !plane.androidShown
+            Image { id: wall; x: vehicle.side ? 0 : -166; y: vehicle.side ? -76 : 0; visible: plane.full && vehicle.visible; source: "wall" + theme.end }
+            Item {                                      // the car
+                id: vehicle
+                objectName: "vehicle"
+                property bool side: false
+                visible: !plane.full || plane.page === "home"
+                Behavior on x { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
+                Behavior on y { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
+                x: !plane.full ? 352 : side ? 242 : 54; y: !plane.full ? 0 : side ? 75 : 128
+                width: !plane.full ? 396 : side ? 595 : 640; height: width * 450 / 640
+                Image { anchors.fill: parent; visible: own.status !== Image.Ready; source: "car" + theme.end }
+                Image { id: own; objectName: "own"; anchors.fill: parent; cache: false; source: plane.picture ? "../../data/car" + theme.end : "" }
             }
+
+            Image { id: lamps; objectName: "lamps"; anchors.fill: vehicle; visible: vehicle.visible && opacity > 0; opacity: 0; source: "lamps.png" }
+
             Item {
-                objectName: "gear"
-                visible: !now || !!mainError || page>0
-                width: 178; height: parent.height; anchors.right: parent.right
-                Text {
-                    anchors.right: parent.right; anchors.rightMargin: 36; anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: 28; font.bold: settings; color: gearTap.pressed ? "white" : accent
-                    text: settings ? "Done" : "Settings"
-                }
-                MouseArea { id: gearTap; anchors.fill: parent; onClicked: page=page ? 0 : 1 }
-            }
-        }
-        Column {
-            visible: !big && !tileVideo
-            anchors.centerIn: parent; width: parent.width-72; spacing: pane.height>440 ? 18 : 22
-            Image { visible: pane.height>440; anchors.horizontalCenter: parent.horizontalCenter; height: 150; width: Math.round(150*sourceSize.width/sourceSize.height); smooth: true; source: "devices.png" }
-            Text {
-                visible: pane.height>300
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: pane.height>440 ? 40 : 36
-                font.bold: true; color: "white"; text: banner ? headline : "Volvo Connect S"
-            }
-            Text {
-                objectName: "tileWords"
-                width: parent.width; horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
-                font.pixelSize: pane.height>440 ? 28 : 26; color: failed ? warning : secondary
-                text: banner && now && !mainError && !blue ? "Open CarPlay on the centre display." :
-                      running || blue || libraries ? words : "Open full screen to get started."
-            }
-            Rectangle {
-                objectName: "wide"
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 352; height: 86; radius: 43; color: larger.pressed ? "#0055b7" : "#076bdf"
-                Text { objectName: "wideText"; anchors.centerIn: parent; font.pixelSize: 29; font.bold: true; color: "white"; text: "Full screen" }
-            }
-        }
-        Item {
-            visible: big && page===0
+            id: pages
+            objectName: "pages"
             anchors.fill: parent
-            Image {
-                id: illustration
-                anchors.horizontalCenter: parent.horizontalCenter
-                // Leave room for multiline diagnostics without moving the button.
-                y: Math.min(Math.round(parent.height*0.19), connectButton.y-illustration.height-heading.height-instructions.height-84)
-                source: "devices.png"
+            Text { font.family: plane.fontFamily; objectName: "clock"; x: 36; y: 26; visible: !plane.full || plane.page === "home"; text: Qt.formatTime(plane.now, "h:mm AP"); color: theme.text; font.pixelSize: plane.full ? 40 : 64 }
+            Row {                                       // how the car stands
+                objectName: "status"
+                anchors.horizontalCenter: parent.horizontalCenter; y: 36; spacing: 10
+                visible: plane.full && plane.page === "home"
+                Rectangle { width: 10; height: 10; radius: 5; visible: carPage.known; color: carPage.wrong ? theme.warn : theme.good; anchors.verticalCenter: parent.verticalCenter }
+                Text { font.family: plane.fontFamily; objectName: "date"; text: carPage.summary || Qt.formatDate(plane.now, plane.lang === "zh" ? "M月d日 dddd" : "dddd, MMMM d"); color: theme.text2; font.pixelSize: 24 }
             }
-            Text {
-                id: heading
-                anchors.horizontalCenter: parent.horizontalCenter; y: illustration.y+illustration.height+42
-                color: "white"; font.pixelSize: 46; font.bold: true; text: headline
+            Round { objectName: "setupKey"; x: parent.width - 21 - width; y: 15; bare: true; visible: plane.full && plane.page === "home"; name: plane.tr("Settings", "设置"); picture: "setup"; onTapped: plane.openTab(plane.tab) }
+            Round { objectName: "back"; x: 14; y: 14; bare: true; visible: plane.full && plane.page !== "home" && plane.page !== "web"; name: plane.tr("Dashboard", "主页"); picture: "back"; onTapped: plane.page = plane.page === "town" ? plane.townFor : "home" }
+            Text { font.family: plane.fontFamily;
+                objectName: "heading"
+                x: 92; y: 32; visible: plane.full && text !== ""
+                text: ({ "setup": plane.tr("Settings", "设置"), "android": "Android Auto", "aa": "Android Auto", "game": plane.tr("Lights off", "关灯游戏"), "weather": plane.tr("Weather", "天气"), "fuel": plane.tr("Fuel prices", "油价"), "town": plane.tr("Your town", "你的城市"), "car": plane.tr("Vehicle Status", "车况总览") })[plane.page] || ""
+                color: theme.text; font.pixelSize: 30
             }
-            Text {
-                id: instructions; objectName: "words"
-                anchors.horizontalCenter: parent.horizontalCenter; y: heading.y+heading.height+14
-                width: parent.width-88; horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap; font.pixelSize: 27
-                color: failed ? warning : secondary; text: words
-            }
-            Rectangle {
-                id: connectButton; objectName: "connect"
-                anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 102
-                width: parent.width-128; height: 96; radius: 48
-                color: !start.enabled ? surface : running===1 ? (start.pressed ? "#652527" : "#3e1a1e") :
-                       start.pressed ? "#0055b7" : "#076bdf"
-                Text {
-                    anchors.centerIn: parent; font.pixelSize: 32; font.bold: true
-                    color: !start.enabled ? secondary : running===1 ? "#ff7572" : "white"
-                    text: actionText
-                }
-                MouseArea {
-                    id: start
-                    anchors.fill: parent; enabled: canConnect
-                    onClicked: { libraries=0; root.probe(running===1 ? 3 : 1) }
-                }
-            }
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 34
-                spacing: 12
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 7
-                    color: now ? positive : running===1 || blue===1 ? accent : "#85858f"
-                }
-                Text {
-                    font.pixelSize: 22; color: secondary
-                    text: (blue===1 ? "Wireless" : "USB") + (now ? " connected" : running===1 || blue===1 ? " active" : " idle") +
-                          (autoStart ? "   •   Auto-start on" : "")
-                }
-            }
-        }
-        Rectangle {
-            visible: settings
-            x: 32; y: 102; width: parent.width-64; height: 72; radius: 20; color: surface
-            Repeater {
-                model: 3
-                Rectangle {
-                    property int leads: [1,3,2][index]
-                    objectName: "tab"+(leads-1)
-                    width: (parent.width-14)/3; height: 62; radius: 16; x: 5+index*(width+2); y: 5
-                    color: page===leads ? "#444449" : tabTap.pressed ? "#303034" : "transparent"
-                    Text {
-                        anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 25; font.bold: page===leads
-                        color: "white"; text: ["General","Driver display","Test"][index]
-                    }
-                    MouseArea { id: tabTap; anchors.fill: parent; onClicked: page=leads }
-                }
-            }
-        }
-        Item {
-            visible: big && page===1
-            x: 32; y: 212; width: parent.width-64; height: parent.height-212
-            Rectangle {
-                width: parent.width; height: 100; radius: 24; color: surface
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 28; color: "white"; text: "Start with the car" }
-                Rectangle {
-                    objectName: "switch"
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
-                    color: autoStart ? "#30c85a" : "#525257"; opacity: libraries===1 ? 0.5 : 1
-                    Rectangle { x: autoStart ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? 8 : 7) }
-                }
-            }
-            Text {
-                objectName: "explain"
-                x: 22; y: 120; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 24; color: autoFailed ? warning : secondary
-                text: autoFailed===2 ? "It went off by itself: the app did not open the last two times it was started with the car. You can turn it on again." :
-                          autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
-                          autoStart ? "On (experimental). Volvo Connect S gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named VolvoConnectS-off." :
-                                      "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
-            }
-            Rectangle {
-                objectName: "resizeSwitch"
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 128
-                width: parent.width; height: 80; radius: 22; color: surface
-                opacity: resizeTap.enabled ? 1 : 0.5
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "Live CarPlay tile (experimental)" }
-                Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
-                    color: resizeEnabled ? positive : "#525257"
-                    Rectangle { x: resizeEnabled ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                }
-                MouseArea {
-                    id: resizeTap; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1
-                    onClicked: root.probe(resizeEnabled ? 12 : 11)
-                }
-            }
-            Text {
-                x: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-44
-                wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
-                text: "Volvo Connect S "+root.version+"\nCarPlay core from klusekP/SensusCarPlay, based on LIVI by Lasse Heitgres. GPL-3.0, no warranty."
-            }
-        }
-        // ---- the map on the driver display. Every choice is told as 256, 16 for each setting, and its number
-        Item {
-            visible: big && page===3
-            x: 32; y: 194; width: parent.width-64; height: parent.height-194
-            Column {
-                width: parent.width; spacing: 8
+            Text { font.family: plane.fontFamily; objectName: "dateSmall"; x: parent.width - width - 36; y: 38; visible: plane.full && plane.page !== "home" && plane.page !== "web"; text: Qt.formatTime(plane.now, "h:mm AP"); color: theme.text2; font.pixelSize: 24 }
+
+            Item {
+                id: board
+                anchors.fill: parent
+                visible: plane.full && plane.page === "home"
                 Repeater {
-                    model: 3
+                    model: [["weather", online.weather ? online.sky[0] : "partly", online.weather ? online.degrees + "  " + online.sky[1] : plane.tr("Weather", "天气")],
+                            ["fuel", "pump", online.price ? "$" + online.price.toFixed(2) : plane.tr("Fuel", "油价")]]
                     Rectangle {
-                        id: choice
-                        property int setting: [0,1,3][index]
-                        property int chosen: [mapView,mapSide,mapSize][index]
-                        property var words: [["Map + directions","Map only","Directions"],["Auto","Left","Right","Top"],["640 × 480","720 × 540","800 × 600"]][index]
-                        property bool can: libraries!==1 && (index!==1 || mapView===0)
-                        width: parent.width; height: 104; radius: 22; color: surface; opacity: can ? 1 : 0.5
-                        Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
-                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 10; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
-                        Repeater {
-                            model: choice.words.length
-                            Rectangle {
-                                objectName: "map"+choice.setting+index
-                                width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 54; radius: 16
-                                x: 10+index*(width+8); y: 42
-                                color: choice.chosen===index ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
-                                Text { anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
-                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(256+choice.setting*16+index) }
+                        objectName: modelData[0] + "Tile"
+                        visible: plane.wants(index + 1)
+                        x: index ? parent.width - width - 24 : 24; y: 92; width: words.width + 88; height: 60; radius: 30
+                        color: wordsPress.pressed ? theme.line : theme.card
+                        Image { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; source: modelData[1] + theme.end }
+                        Text { font.family: plane.fontFamily; id: words; x: 66; anchors.verticalCenter: parent.verticalCenter; text: modelData[2]; color: theme.text; font.pixelSize: 24 }
+                        MouseArea { id: wordsPress; anchors.fill: parent; anchors.margins: -8; onClicked: plane.page = modelData[0] }
+                    }
+                }
+                Text { font.family: plane.fontFamily;
+                    objectName: "note"
+                    x: 54; width: parent.width - 108; y: 542 - height; visible: text !== ""
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: plane.note; color: theme.text; font.pixelSize: 24
+                }
+                Rectangle {
+                    objectName: "carplayTile"
+                    property string detail: plane.carplay
+                    x: 24; y: 556; width: 344; height: 140; radius: 34
+                    opacity: enabled ? 1 : 0.5
+                    enabled: plane.car > 0
+                    color: theme.main
+                    Rectangle { anchors.fill: parent; radius: 34; visible: carplayPress.pressed; color: theme.mainDown }
+                    Text { font.family: plane.fontFamily; x: 30; y: 28; text: plane.tr("CarPlay", "CarPlay"); color: theme.mainText; font.pixelSize: 38; font.weight: Font.DemiBold }
+                    Text { font.family: plane.fontFamily; x: 30; y: 80; text: parent.detail; color: theme.mainText2; font.pixelSize: 23 }
+                    Rectangle { x: 262; y: 42; width: 56; height: 56; radius: 28; color: theme.mainText; Image { anchors.centerIn: parent; width: 28; height: 28; source: "forward" + theme.end } }
+                    MouseArea {
+                        id: carplayPress
+                        anchors.fill: parent
+                        onClicked: {
+                            if (plane.live === 1) { plane.command(7, 0); return }
+                            plane.waiting = plane.car === 1
+                            plane.command(2, 1)
+                        }
+                    }
+                }
+                Rectangle {
+                    objectName: "carTile"
+                    x: 380; y: 556; width: 344; height: 140; radius: 34
+                    color: theme.card                            // plain: on the unit this tile was white with `carPress.pressed ? :` and a property of its own here
+                    Rectangle { anchors.fill: parent; radius: 34; visible: carPress.pressed; color: theme.line }
+                    Text { font.family: plane.fontFamily; id: miles; objectName: "miles"; x: 30; anchors.verticalCenter: parent.verticalCenter; visible: carPage.reach > 0; text: carPage.reach; color: theme.text; font.pixelSize: carPage.reach > 999 ? 60 : 80; font.weight: Font.Light }
+                    Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 36; visible: carPage.reach > 0; text: carPage.far; color: theme.text; font.pixelSize: 28 }
+                    Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 72; visible: carPage.reach > 0; text: plane.tr("to empty", "续航"); color: theme.text2; font.pixelSize: 23 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 32; visible: carPage.reach <= 0; text: plane.tr("The car", "车辆"); color: theme.text; font.pixelSize: 34 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 80; visible: carPage.reach <= 0; text: carPage.there ? plane.tr("Doors and tyres", "车门和轮胎") : plane.tr("No word yet", "暂无信息"); color: theme.text2; font.pixelSize: 23 }
+                    Image { x: 296; y: 57; width: 26; height: 26; opacity: .6; source: "forward" + theme.end }
+                    MouseArea { id: carPress; anchors.fill: parent; onClicked: plane.page = "car" }
+                }
+                Rectangle {
+                    objectName: "bar_"
+                    x: 24; y: 708; width: 700; height: 124; radius: 34; color: theme.card; visible: plane.apps.length > 0
+                    Repeater {
+                        model: plane.apps
+                        Item {
+                            objectName: modelData + "Tile"
+                            property real room: 684 / plane.apps.length
+                            x: 8 + index * room; y: 8; width: room; height: 108
+                            Rectangle { anchors.fill: parent; radius: 26; visible: appPress.pressed; color: theme.line }
+                            Image { anchors.horizontalCenter: parent.horizontalCenter; y: 18; width: 42; height: 42; source: plane.all[modelData][1] + theme.end }
+                            Rectangle { x: parent.width / 2 + 23; y: 16; width: 10; height: 10; radius: 5; color: theme.good; visible: modelData === "android" && plane.androidStage === 6 }
+                            Text { font.family: plane.fontFamily; anchors.horizontalCenter: parent.horizontalCenter; y: 72; text: plane.all[modelData][0]; color: theme.text2; font.pixelSize: 19 }
+                            MouseArea {
+                                id: appPress
+                                anchors.fill: parent
+                                onClicked: if (modelData === "news") plane.go("https://text.npr.org"); else if (modelData === "wiki") plane.go("https://en.m.wikipedia.org/wiki/Main_Page"); else if (modelData === "android") { if (!plane.android || plane.android < 0) plane.command(30, 1); plane.page = plane.androidStage === 6 ? "aa" : "android" } else plane.page = modelData
                             }
                         }
                     }
                 }
-                Rectangle {
-                    objectName: "mapZoom"
-                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Map zoom" }
-                    Text {
-                        objectName: "zoomWords"
-                        anchors.right: parent.right; anchors.rightMargin: 104; width: 200; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14
-                        anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 23; color: mapZoom===5 ? secondary : "white"
-                        text: mapZoom===5 ? "Standard" : mapZoom<5 ? (5-mapZoom)+" further away" : (mapZoom-5)+" closer"
-                    }
-                    Repeater {
-                        model: 2
-                        Rectangle {
-                            objectName: "zoom"+index
-                            width: 84; height: 54; radius: 18; y: 8; x: index ? parent.width-width-10 : parent.width-408
-                            color: zoomTap.pressed ? "#39393d" : "#2c2c30"
-                            Text { anchors.centerIn: parent; font.pixelSize: 36; color: zoomTap.enabled ? "white" : "#85858f"; text: index ? "+" : "−" }
-                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(256+4*16+mapZoom+(index ? 1 : -1)) }
-                        }
-                    }
-                }
-                Rectangle {
-                    objectName: "mapEta"
-                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Arrival time" }
-                    Rectangle {
-                        anchors.right: parent.right; anchors.rightMargin: 24; y: 7; width: 98; height: 56; radius: 28
-                        color: mapEta ? positive : "#525257"
-                        Rectangle { x: mapEta ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                    }
-                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(256+2*16+(mapEta ? 0 : 1)) }
-                }
-                Rectangle {
-                    objectName: "mapSong"
-                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Song under the map" }
-                    Repeater {
-                        model: [3,0,1]
-                        Rectangle {
-                            objectName: "map5"+modelData
-                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
-                            color: mapSong===modelData ? "#076bdf" : songTap.pressed ? "#39393d" : "#2c2c30"
-                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change","Always"][index] }
-                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(256+5*16+modelData) }
-                        }
-                    }
-                }
-                Text {
-                    objectName: "mapWords"
-                    x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
-                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom."
-                }
             }
-        }
-        // ---- the test: how far it has come, and the reports
-        Item {
-            visible: big && page===2
-            anchors.fill: parent
-            Text {
-                id: help; objectName: "testGuide"
-                x: 36; y: 189; width: parent.width-(running===1 && !blue ? 160 : 72); height: 108; verticalAlignment: Text.AlignVCenter
-                wrapMode: Text.WordWrap; font.pixelSize: 21; color: failed ? warning : secondary; text: words
-            }
-            Text {
-                anchors.right: parent.right; anchors.rightMargin: 52; anchors.verticalCenter: help.verticalCenter
-                font.pixelSize: 19; color: secondary; text: running===1 && !blue ? Math.floor(ms/1000)+" s" : ""
-            }
-            Rectangle {
-                x: 32; y: 306; width: parent.width-64; height: 376; radius: 22; color: surface
-            }
-            Column {
-                id: rowsList
-                x: 54; y: 314; width: parent.width-108
+            Row {                                       // the parts of the settings
+                objectName: "tabs"
+                x: 24; y: 104; spacing: 8; visible: plane.full && plane.page === "setup"
+                property int now: plane.tab
                 Repeater {
-                    model: 9
+                    model: plane.tabs
                     Item {
-                        width: parent.width; height: 40
-                        Rectangle { width: parent.width; height: 1; visible: index>0; color: "#35353a" }
-                        Text { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 23; color: "white"; text: rows[index][0] }
-                        Text {
-                            objectName: "row"+index
-                            anchors.verticalCenter: parent.verticalCenter; anchors.right: parent.right; font.pixelSize: 24
-                            color: [secondary,positive,warning][rows[index][2]]; text: rows[index][1]
-                        }
+                        objectName: "tab" + index
+                        property string label: modelData
+                        width: 134; height: 64
+                        Rectangle { anchors.fill: parent; radius: 32; visible: parent.parent.now !== index; color: theme.card }
+                        Rectangle { anchors.fill: parent; radius: 32; visible: parent.parent.now === index; color: theme.main }
+                        Rectangle { anchors.fill: parent; radius: 32; visible: tabPress.pressed; color: theme.line }
+                        Text { font.family: plane.fontFamily; anchors.centerIn: parent; text: modelData; color: parent.parent.now === index ? theme.mainText : theme.text; font.pixelSize: 24 }
+                        MouseArea { id: tabPress; anchors.fill: parent; anchors.margins: -4; onClicked: plane.openTab(index) }
                     }
                 }
             }
-            Rectangle {
-                objectName: "button4"
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 92; x: 32; width: (parent.width-76)/2; height: 66; radius: 18
-                color: copying.pressed ? "#39393d" : surface
-                Text {
-                    anchors.centerIn: parent; font.pixelSize: 21; color: copying.enabled ? accent : "#85858f"
-                    text: libraries===1 ? "Copying…" : "Copy programs to USB"
-                }
-                MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(6) }
-            }
-            Rectangle {
-                objectName: "button5"
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 92; x: 44+width; width: (parent.width-76)/2; height: 66; radius: 18
-                color: musicTap.pressed ? "#39393d" : surface
-                Text { anchors.centerIn: parent; font.pixelSize: 21; color: !musicTap.enabled ? "#85858f" : oldMusic ? warning : accent; text: oldMusic ? "Music output: old way" : "Music output: media" }
-                MouseArea { id: musicTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? 9 : 10) }
-            }
-            Row {
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 16; x: 32; spacing: 12
-                Repeater {
-                    model: 4
-                    Rectangle {
-                        objectName: "button"+index
-                        width: (pane.width-100)/4; height: 66; radius: 18
-                        color: tap.pressed ? "#39393d" : index===2 && sure ? "#9d2226" : surface
-                        Text {
-                            anchors.centerIn: parent; font.pixelSize: 20
-                            color: !tap.enabled ? "#85858f" : index===2 ? (sure ? "white" : "#ff716c") :
-                                   (!index && running===1) || (index===3 && blue===1) ? "#ff716c" : accent
-                            text: index===3 ? (blue===1 ? "Stop test" : "Wireless test") : index===2 ? (sure ? "Delete?" : ["Clear data","Data deleted","Incomplete"][wiped]) : index ? ["Save to USB","Saved","No drive","Save failed","Saving"][exported] : actionText
+            Panel {
+                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 0
+                Choice { objectName: "look"; name: plane.tr("Day / Night", "日夜模式"); options: [plane.tr("Auto (like the car)", "自动（跟随车辆）"), plane.tr("Day", "日间"), plane.tr("Night", "夜间")]; current: plane.look; onPicked: plane.command(20, which) }
+                Item {
+                    objectName: "accent"
+                    width: parent.width; height: 152
+                    Text { font.family: plane.fontFamily; y: 11; text: plane.tr("Button colour", "按钮颜色"); color: theme.text; font.pixelSize: 26 }
+                    Row {
+                        y: 52
+                        Repeater {
+                            model: theme.accents
+                            Item {
+                                objectName: "accent" + index
+                                width: 128; height: 100
+                                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 60; height: 60; radius: 30; color: "transparent"; border.width: 3; border.color: theme.accent === index ? theme.text : "transparent" }
+                                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 7; width: 46; height: 46; radius: 23; color: modelData[theme.day ? 1 : 2] }
+                                Text { font.family: plane.fontFamily; anchors.horizontalCenter: parent.horizontalCenter; y: 65; text: modelData[0]; color: theme.accent === index ? theme.text : theme.text2; font.pixelSize: 20 }
+                                MouseArea { anchors.fill: parent; onClicked: plane.command(22, index) }
+                            }
                         }
-                        MouseArea { id: tap; anchors.fill: parent;
-                            enabled: libraries!==1 && exported!==4 && (index===3 ? running!==1 || blue===1 : blue!==1 && (index===2 ? running!==1 : index ? over || blue>1 : canConnect))
-                            onClicked: {
-                                if(index!==1) libraries=0;
-                                if(index===3) root.probe(5);
-                                else if(index!==2) root.probe(index ? 2 : running===1 ? 3 : 1);
-                                else if(sure) { sure=0; root.probe(4) }
-                                else sure=1;
+                    }
+                    Rectangle { y: parent.height; width: parent.width; height: 1; color: theme.line; opacity: .6 }
+                }
+                Choice { objectName: "language"; name: plane.tr("Language", "语言"); options: ["English", "中文"]; current: plane.lang === "zh" ? 1 : 0; onPicked: plane.choose(4, which ? "zh" : "en") }
+                Toggle { objectName: "welcome"; name: plane.tr("Welcome", "欢迎动画"); last: true; detail: plane.tr("The headlamps come on when the app opens", "打开应用时大灯亮起"); on: plane.wants(3); onTapped: plane.choose(3, on ? 0 : 1) }
+            }
+            Panel {
+                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 1
+                Toggle { objectName: "wantWeather"; name: plane.tr("Weather", "天气"); detail: plane.tr("Above the car", "显示在车辆上方"); on: plane.wants(1); onTapped: plane.choose(1, on ? 0 : 1) }
+                Toggle { objectName: "wantFuel"; name: plane.tr("Fuel prices", "油价"); detail: plane.tr("Above the car", "显示在车辆上方"); on: plane.wants(2); onTapped: plane.choose(2, on ? 0 : 1) }
+                Item {
+                    objectName: "shortcuts"
+                    width: parent.width; height: 336
+                    Text { font.family: plane.fontFamily; y: 11; text: plane.tr("Shortcuts", "快捷方式"); color: theme.text; font.pixelSize: 26 }
+                    Grid {
+                        y: 56; columns: 3; spacing: 10
+                        Repeater {
+                            model: Object.keys(plane.all)
+                            Item {
+                                objectName: "pick" + modelData
+                                property int at: plane.apps.indexOf(modelData)
+                                width: (640 - 20) / 3; height: 128
+                                Rectangle { anchors.fill: parent; radius: 26; color: theme.card }
+                                Rectangle { anchors.fill: parent; radius: 26; color: "transparent"; border.width: 3; border.color: theme.text; visible: parent.at >= 0 }
+                                Image { anchors.horizontalCenter: parent.horizontalCenter; y: 24; width: 42; height: 42; opacity: parent.at < 0 ? .45 : 1; source: plane.all[modelData][1] + theme.end }
+                                Text { font.family: plane.fontFamily; anchors.horizontalCenter: parent.horizontalCenter; y: 80; text: plane.all[modelData][0]; color: parent.at < 0 ? theme.text2 : theme.text; font.pixelSize: 22 }
+                                Text { font.family: plane.fontFamily; x: parent.width - width - 18; y: 14; visible: parent.at >= 0; text: parent.at + 1; color: theme.text; font.pixelSize: 22 }
+                                MouseArea { anchors.fill: parent; onClicked: plane.flip(modelData) }
                             }
                         }
                     }
                 }
             }
-        }
-        // The host draws the phone's picture over this.
-        Rectangle {
-            objectName: "carplay"
-            x: Math.floor((parent.width-width)/2); y: tileVideo ? videoY : 0
-            width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
-            visible: !!playing && (big || !!tileVideo); z: 1; color: "black"
-            Text { anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
-            // As Qt 5.1 has it. It says nothing of a finger that leaves while there are more than maximumTouchPoints,
-            // so all of them are let in and the third is left out here.
-            MultiPointTouchArea {
-                id: finger; objectName: "fingers"
-                anchors.fill: parent; enabled: !!full || !!tileVideo
-                minimumTouchPoints: 1; maximumTouchPoints: 10
-                property var slots: ({})                 // which of the two a touch is
-                // One number for one finger: x, y, 1 down and 3 moves, and which of the two it is.
-                function tell(points,bits) {
-                    for(var i=0;i<points.length;i++) {
-                        var p=points[i], id=p.pointId;
-                        if(slots[id]===undefined) {
-                            var used=0;
-                            for(var k in slots) used|=1<<slots[k];
-                            if(!bits || used===3) continue;
-                            slots[id]=used&1;
-                        }
-                        var rows=tileVideo ? 484 : 856;
-                        var x=Math.max(0,Math.min(touchWide-1,Math.floor(p.x*touchWide/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
-                        root.probe(0x1000000+x+y*1024+bits*0x100000+slots[id]*0x800000);
-                        if(!bits) delete slots[id];
-                    }
+            Text { font.family: plane.fontFamily;
+                objectName: "homeNote"
+                x: 40; y: 742; width: parent.width - 80; visible: plane.full && plane.page === "setup" && plane.tab === 1
+                color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
+                text: plane.tr("The numbers are the order on the home page. To move one to the end, turn it off and on again.", "数字是主页上的顺序。移到最后：关掉再打开。")
+            }
+            Panel {
+                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 4
+                Toggle { name: plane.tr("Driver display map", "仪表盘地图"); detail: plane.tr("Unplug iPhone first", "请先拔下 iPhone"); on: plane.dim > 0; onTapped: { plane.command(5, 0); plane.command(4, on ? 0 : 60) } }
+                Toggle { name: plane.tr("Two-finger zoom", "双指缩放"); detail: plane.tr("Unplug iPhone first", "请先拔下 iPhone"); on: plane.pinch > 0; onTapped: plane.command(6, on ? 1 : 2) }
+            }
+            Panel {
+                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 2
+                Choice {
+                    objectName: "resize"
+                    name: plane.tr("Picture size", "画面大小"); options: [plane.tr("Full view", "全屏"), plane.tr("The car's size", "原车大小")]; current: plane.large ? 0 : 1
+                    enabled: false; onPicked: {}   // Volvo Connect S: the receiver is always full view
                 }
-                onPressed: tell(touchPoints,1)
-                onUpdated: tell(touchPoints,3)
-                onReleased: tell(touchPoints,0)
-                onCanceled: tell(touchPoints,0)
+                Stop {
+                    id: sizeStop
+                    objectName: "sizeStop"
+                    name: plane.tr("Now", "当前"); reached: plane.size === 2
+                    detail: plane.car === -2 ? plane.tr("This car has another CarPlay program.", "此车是另一套 CarPlay 程序。")
+                          : plane.car === -1 ? plane.tr("The car's CarPlay program is out of reach.", "无法访问车辆的 CarPlay 程序。")
+                          : plane.size === 2 ? plane.tr("Full view", "全屏") : plane.size === 1 ? plane.tr("Full view after the iPhone is unplugged", "拔下 iPhone 后全屏")
+                          : plane.size === 3 ? plane.tr("Full view until the iPhone is unplugged", "拔下 iPhone 前全屏") : plane.tr("Small, as the car sets it", "小画面（原车设置）")
+                }
+                Stop { objectName: "phoneStop"; name: plane.tr("iPhone", "iPhone"); reached: plane.car === 2; detail: plane.car === 2 ? plane.tr("Connected with CarPlay", "已连接 CarPlay") : plane.tr("Not connected", "未连接") }
+                Stop {
+                    objectName: "liveStop"
+                    name: plane.tr("Live CarPlay", "CarPlay 实时画面"); last: false
+                    detail: plane.live === 1 ? plane.tr("Asking the iPhone for its picture", "正在请求 iPhone 画面") : plane.live < 0 ? plane.why : plane.car === 2 ? plane.tr("Ready", "就绪") : plane.tr("Needs the iPhone", "需要 iPhone")
+                }
+                Stop {
+                    objectName: "androidStop"; last: true
+                    name: "Android Auto"; reached: plane.androidStage === 6
+                    detail: plane.androidStage === 6 ? plane.tr("Connected", "已连接") : plane.android > 0 ? plane.tr("On", "开") : plane.tr("Off", "关")
+                    action: plane.tr("Open", "打开"); onTapped: plane.page = "android"
+                }
+            }
+            Panel {
+                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 3
+                Stop {
+                    objectName: "learn"
+                    name: plane.tr("Doors, windows and tyres", "车门、车窗和轮胎"); detail: !carPage.there ? plane.tr("No word from the car yet", "尚未收到车辆信息") : carPage.known ? plane.tr("Known. Wrong? Shut all, set again.", "已记录。不对？全部关好后重新设置。") : plane.tr("Shut everything first, then set it.", "先全部关好，再设置。")
+                    action: carPage.there ? carPage.known ? plane.tr("Set again", "重新设置") : plane.tr("Set", "设置") : ""; onTapped: plane.command(8, 1)
+                }
+                Stop { objectName: "townStop"; name: plane.tr("Your town", "你的城市"); detail: online.part[4] || plane.tr("Not chosen. For weather and fuel.", "未选择。用于天气和油价。"); action: online.part[4] ? plane.tr("Change", "更改") : plane.tr("Choose", "选择"); onTapped: { plane.townFor = "setup"; plane.page = "town" } }
+                Stop { objectName: "pictureStop"; name: plane.tr("Picture of the car", "车辆图片"); last: true; reached: plane.picture > 0; detail: plane.picture ? plane.tr("Your own", "你自己的") : plane.tr("The app's. Your own comes from a USB stick.", "应用自带。自己的图片来自 U 盘。") }
+            }
+            Weather { objectName: "weatherPage"; anchors.fill: parent; visible: plane.full && plane.page === "weather"; onPlaceAsked: { plane.townFor = "weather"; plane.page = "town" } }
+            Fuel { objectName: "fuelPage"; anchors.fill: parent; visible: plane.full && plane.page === "fuel"; onPlaceAsked: { plane.townFor = "fuel"; plane.page = "town" } }
+            Town { objectName: "townPage"; anchors.fill: parent; visible: plane.full && plane.page === "town"; onDone: plane.page = plane.townFor }
+            Car {
+                id: carPage
+                objectName: "carPage"
+                anchors.fill: parent
+                visible: plane.full && plane.page === "car"
+                says: plane.carSays
+                onLearn: plane.command(8, 1)
+            }
+            Android {
+                id: androidPage
+                objectName: "androidPage"
+                anchors.fill: parent
+                visible: plane.full && (plane.page === "android" || plane.page === "aa")
+                state_: plane.android; stage: plane.androidStage; bad: plane.androidBad; fps: plane.androidFps; size: plane.androidSize
+                head: plane.androidHead; detail: plane.androidDetail; phone: plane.androidName; asked: plane.page === "aa"
+                onCommand: plane.command(what, value)
+                onShowAsked: plane.page = "aa"
+            }
+            Text { font.family: plane.fontFamily;
+                objectName: "score"
+                x: 36; y: 112; width: parent.width - 72; visible: plane.full && plane.page === "game"
+                color: theme.text2; font.pixelSize: 24
+                text: game.won ? plane.tr("All off after ", "全部关掉，用了 ") + game.moves + " taps." : plane.tr("A tap also turns the lights next to it. Taps: ", "点按也会切换相邻的灯。步数：") + game.moves
+            }
+            Lights {
+                id: game
+                objectName: "game"
+                x: 24; y: 166; width: parent.width - 48; height: 550
+                visible: plane.full && plane.page === "game"
+            }
+            Browser {
+                id: browser
+                objectName: "browser"
+                anchors.fill: parent
+                visible: plane.full && plane.page === "web"
+                state_: plane.webState; progress: plane.webProgress; typing: plane.webTyping === 1; url: plane.webUrl; title: plane.webTitle
+                onCommand: plane.command(what, value)
+                onLeaveAsked: plane.page = "home"
+            }
+            Text { font.family: plane.fontFamily;
+                x: 40; y: 116; width: 330; visible: !plane.full
+                color: theme.text2; font.pixelSize: 28; wrapMode: Text.WordWrap
+                text: plane.car === 2 ? plane.tr("The iPhone is connected.", "iPhone 已连接。") : plane.car < 0 ? plane.tr("This car's CarPlay cannot be used.", "此车的 CarPlay 不可用。") : plane.androidStage === 6 ? plane.tr("Android Auto is connected.", "Android Auto 已连接。") : plane.tr("Connect the iPhone for CarPlay.", "连接 iPhone 使用 CarPlay。")
+            }
+            Text { font.family: plane.fontFamily;
+                objectName: "next"
+                x: 40; width: parent.width - 80; visible: plane.full && plane.page === "setup" && plane.tab === 2
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 40
+                color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
+                text: plane.next
+            }
+            Row {
+                id: keys
+                x: 24; spacing: 12
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 24
+                Key { objectName: "newGame"; visible: plane.full && plane.page === "game"; width: box.width - 48; label: plane.tr("New game", "新游戏"); strong: game.won; onTapped: game.begin() }
+                Key { objectName: "open"; visible: !plane.full; width: box.width - 48; label: plane.tr("Open full view", "打开全屏"); strong: true; onTapped: plane.fullScreenAsked() }
+            }
+            }
+
+            Rectangle {
+                objectName: "alarm"
+                property string text: plane.alarm
+                x: 24; y: 14; width: parent.width - 48; height: 76; radius: 34
+                visible: plane.full && away.running && plane.alarm !== "" && plane.page !== "car"
+                color: theme.main
+                Rectangle { x: 30; y: 30; width: 16; height: 16; radius: 8; color: plane.alarm === "" ? theme.good : theme.day ? "#ffb454" : "#8a4a00" }
+                Text { font.family: plane.fontFamily; x: 64; anchors.verticalCenter: parent.verticalCenter; text: plane.alarm; color: theme.mainText; font.pixelSize: 28 }
+                Image { x: parent.width - 52; y: 25; width: 26; height: 26; source: "forward" + (theme.day ? ".png" : "-day.png") }
+                MouseArea { anchors.fill: parent; onClicked: { away.stop(); plane.page = "car" } }
             }
         }
-        // A touch outside live video still opens the whole screen.
-        MouseArea { id: larger; anchors.fill: parent; z: tileVideo ? 0 : 3; enabled: !full && !!nativeHost; onClicked: root.wantsFullScreen() }
+
+        Text { font.family: plane.fontFamily;
+            objectName: "again"
+            x: 40; width: parent.width - 80
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 36
+            visible: plane.showing && plane.large && plane.pictureHeight > 0 && plane.pictureHeight < 600
+            color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
+            text: plane.tr("Unplug the iPhone and connect it again for the full size.", "拔下 iPhone 再连接即可全屏。")
+        }
+        MultiPointTouchArea {                           // Volvo Connect S: fingers with their place, two of them for pinch-to-zoom
+            objectName: "touch"
+            anchors.fill: parent; enabled: plane.showing; visible: enabled
+            minimumTouchPoints: 1; maximumTouchPoints: 10
+            property var slots: ({})
+            function tell(points, bits) {
+                for (var i = 0; i < points.length; i++) {
+                    var p = points[i], id = p.pointId
+                    if (slots[id] === undefined) {
+                        var used = 0
+                        for (var k in slots) used |= 1 << slots[k]
+                        if (!bits || used === 3) continue
+                        slots[id] = used & 1
+                    }
+                    var x = Math.max(0, Math.min(747, Math.floor((p.x - 10) * 748 / 748)))
+                    var y = Math.max(0, Math.min(855, Math.floor((p.y - 56) * 856 / 856)))
+                    plane.command(3, x + y * 1024 + bits * 0x100000 + slots[id] * 0x800000)
+                    if (!bits) delete slots[id]
+                }
+            }
+            onPressed: tell(touchPoints, 1)
+            onUpdated: tell(touchPoints, 3)
+            onReleased: tell(touchPoints, 0)
+            onCanceled: tell(touchPoints, 0)
+        }
+        MultiPointTouchArea {                           // on Android Auto's picture. The unit's Qt gives fingers or a mouse; this takes both
+            objectName: "fingers"
+            property var ids: []                        // which finger is which: the phone wants small numbers
+            anchors.fill: parent; enabled: plane.androidShown; visible: enabled
+            function tell(kind, points) {
+                for (var i = 0; i < points.length; i++) {
+                    var p = points[i], n = ids.indexOf(p.pointId)
+                    if (n < 0) { if (kind !== 0) continue; n = ids.indexOf(null); if (n < 0) n = ids.length; ids[n] = p.pointId }
+                    if (kind === 1) ids[n] = null
+                    if (n < 10) plane.command(60 + kind, n << 26 | at(p.x, width) << 13 | at(p.y, height))
+                }
+                if (kind === 2) plane.command(63, 0)
+            }
+            function at(v, most) { return Math.max(0, Math.min(8191, Math.round(v * 8191 / most))) }
+            onEnabledChanged: ids = []
+            onPressed: tell(0, touchPoints)
+            onUpdated: tell(2, touchPoints)
+            onReleased: tell(1, touchPoints)
+            onCanceled: tell(1, touchPoints)
+        }
+        Item {                                          // the buttons beside the knob
+            focus: plane.page !== "web" && plane.androidStage === 6
+            Keys.onPressed: { var n = ({ 0x01000080: 1, 0x01000085: 1, 0x01000086: 1, 0x01000083: 2, 0x01000082: 3 })[event.key]; if (n && !event.isAutoRepeat) { plane.command(37, n); event.accepted = true } }
+        }
     }
 }
