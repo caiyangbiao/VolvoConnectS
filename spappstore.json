@@ -2,5 +2,21 @@
   "format": 1,
   "name": "Volvo Connect S",
   "discoverable": true,
-  "apps": []
+  "apps": [
+    {
+      "id": "0x000000F2",
+      "name": "Volvo Connect S",
+      "version": "0.4.1S",
+      "versionCode": 3,
+      "summary": "UNTESTED/未实车测试. Full 0.4.1 dashboard, WEX fuel, EN/中文, day/night; klusekP CarPlay core, pinch zoom, DIM. IHU 3.2 wired beta.",
+      "author": "Zephyre195, nis057489, klusekP, Volvo Connect S",
+      "url": "packages/0x000000F2-0.4.1S.zip",
+      "size": 2395794,
+      "sha256": "2653a20ed0cccd60ea067ce78416a99a75a2a1640526f0a249eb851a2cf5e68f",
+      "ihu": [
+        "3.2"
+      ],
+      "icon": "images/0x000000F2.png"
+    }
+  ]
 }
