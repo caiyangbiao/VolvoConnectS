@@ -30,7 +30,7 @@ static unsigned one(const Guid &layer,unsigned protocol,bool local,unsigned port
     memset(c,0,sizeof c); memset(&f,0,sizeof f);
     c[0].field=Protocol; c[0].value.type=1; c[0].value.u=protocol;
     c[1].field=local?LocalPort:RemotePort; c[1].value.type=2; c[1].value.u=port;
-    f.name=f.text=L"VolvoConnectS";
+    f.name=f.text=L"VolvoConnectSF2";
     f.flags=allow?8:0;                                   // a permit that no other rule takes back
     f.layer=layer; f.sublayer=ours;
     f.weight.type=4; f.weight.p=allow?high:low;
@@ -57,7 +57,7 @@ static unsigned open() {
     }
     if(!start || !closeEngine || !addLayer || !addFilter) return 127;
     static Session s; static Layer l;
-    s.name=s.text=l.name=l.text=L"VolvoConnectS"; s.flags=1;
+    s.name=s.text=l.name=l.text=L"VolvoConnectSF2"; s.flags=1;
     unsigned e=start(0,10,0,&s,&engine);
     if(e) { engine=0; return e; }
     const unsigned t=GetTickCount();
