@@ -52,7 +52,7 @@ Item {
     property var all: ({ android: [plane.tr("Android", "安卓"), "phone"], web: [plane.tr("Browser", "浏览器"), "web"], news: [plane.tr("News", "新闻"), "news"], wiki: [plane.tr("Wikipedia", "维基百科"), "wiki"], game: [plane.tr("Lights off", "关灯游戏"), "game"] })
     function wants(which) { return choices[which] !== "0" }          // 1 weather, 2 fuel, 3 the welcome
     function choose(which, value) {
-        var c = [apps.join(","), wants(1) ? 1 : 0, wants(2) ? 1 : 0, wants(3) ? 1 : 0, lang, choices[5] || 0]
+        var c = [apps.join(","), wants(1) ? 1 : 0, wants(2) ? 1 : 0, wants(3) ? 1 : 0, lang]
         c[which] = value
         var s = c.join("|")
         command(45, 0); for (var i = 0; i < s.length; i++) command(45, s.charCodeAt(i)); command(45, -1)
@@ -161,8 +161,8 @@ Item {
             Item {                                      // the car
                 id: vehicle
                 objectName: "vehicle"
-                property bool side: false
-                visible: !plane.full || plane.page === "home"
+                property bool side: plane.page === "car"
+                visible: !plane.full || plane.page === "home" || side
                 Behavior on x { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
                 Behavior on y { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
                 x: !plane.full ? 352 : side ? 242 : 54; y: !plane.full ? 0 : side ? 75 : 128
@@ -190,7 +190,7 @@ Item {
             Text { font.family: plane.fontFamily;
                 objectName: "heading"
                 x: 92; y: 32; visible: plane.full && text !== ""
-                text: ({ "setup": plane.tr("Settings", "设置"), "android": "Android Auto", "aa": "Android Auto", "game": plane.tr("Lights off", "关灯游戏"), "weather": plane.tr("Weather", "天气"), "fuel": plane.tr("Fuel prices", "油价"), "town": plane.tr("Your town", "你的城市"), "car": plane.tr("Vehicle Status", "车况总览") })[plane.page] || ""
+                text: ({ "setup": plane.tr("Settings", "设置"), "android": "Android Auto", "aa": "Android Auto", "game": plane.tr("Lights off", "关灯游戏"), "weather": plane.tr("Weather", "天气"), "fuel": plane.tr("Fuel prices", "油价"), "town": plane.tr("Your town", "你的城市") })[plane.page] || ""
                 color: theme.text; font.pixelSize: 30
             }
             Text { font.family: plane.fontFamily; objectName: "dateSmall"; x: parent.width - width - 36; y: 38; visible: plane.full && plane.page !== "home" && plane.page !== "web"; text: Qt.formatTime(plane.now, "h:mm AP"); color: theme.text2; font.pixelSize: 24 }
@@ -232,7 +232,7 @@ Item {
                         id: carplayPress
                         anchors.fill: parent
                         onClicked: {
-                            if (plane.live === 1) { plane.command(7, 0); return }
+                            if (plane.live === 1) { plane.command(7, 0); return }   // Volvo Connect S: end the receiver
                             plane.waiting = plane.car === 1
                             plane.command(2, 1)
                         }
@@ -492,8 +492,8 @@ Item {
                         if (!bits || used === 3) continue
                         slots[id] = used & 1
                     }
-                    var x = Math.max(0, Math.min(747, Math.floor((p.x - 10) * 748 / 748)))
-                    var y = Math.max(0, Math.min(855, Math.floor((p.y - 56) * 856 / 856)))
+                    var x = Math.max(0, Math.min(747, Math.floor(p.x - 10)))
+                    var y = Math.max(0, Math.min(855, Math.floor(p.y - 56)))
                     plane.command(3, x + y * 1024 + bits * 0x100000 + slots[id] * 0x800000)
                     if (!bits) delete slots[id]
                 }
