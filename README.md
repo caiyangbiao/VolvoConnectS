@@ -1,10 +1,12 @@
 # Volvo Connect S
 
 A Homebrew repository for Volvo Sensus IHU 3.2 head units.
-**0.4.45S is in-car verified and is what Homebrew offers here.**
-0.4.46S / 0.4.47S are UNTESTED prereleases (release download only).
+**0.4.47S is in-car verified and is what Homebrew offers here.**
+Tested by Yang on a **2020 Volvo XC90, IHU 3.2** (2027-01-01): the
+car-status anomaly overlay works in CarPlay. / **0.4.47S 已实车验证，
+Homebrew 提供此版**（2020 XC90、IHU 3.2，CarPlay 中车况异常浮窗已验证）。
 
-**Volvo Connect S 0.4.45S = Lysview main/navigation interface**
+**Volvo Connect S 0.4.47S = Lysview main/navigation interface**
 (dashboard, WEX fuel prices, EN/中文， day/night, settings, Android Auto,
 browser; Zephyre195, in the Volvo Connect Full 0.4.1 merge by nis057489)
 **+ Chengdu SensusCarPlay 1.0.31-beta CarPlay core**
@@ -30,11 +32,11 @@ their controls are removed, not left dead: CarPlay theme following the car,
 settings from the icon on the CarPlay screen (that icon presses Home),
 driver-display map on/off, compass / speed-limit / display-scale choices.
 Sound gains and independent nav volume remain (mixed on the host side).
-Full corresponding source is in `src/` (GPL); the Chengdu fork source is
+Full corresponding source is in `source/` (GPL); the Chengdu fork source is
 unpublished, so for the two verbatim binaries the corresponding source is
 this tree plus upstream klusekP (see `UPSTREAM.lock`).
 
-**Volvo Connect S 0.4.45S = Lysview 主界面**（仪表盘、WEX 油价、中英、
+**Volvo Connect S 0.4.47S = Lysview 主界面**（仪表盘、WEX 油价、中英、
 日夜、设置、Android Auto、浏览器）**+ 成都 SensusCarPlay 1.0.31-beta
 CarPlay 内核**（接收器/蓝牙程序原样保留、用其共享内存驱动；USB 有线
 优先、找不到手机自动转无线；门窗未关横幅）**+ 沃尔沃智联车况模块**。
@@ -43,7 +45,7 @@ CarPlay 内核**（接收器/蓝牙程序原样保留、用其共享内存驱动
 
 ## Install / 安装
 
-App ID **`0x000000F2`**, version code **13**, VBF letters **MV**.
+App ID **`0x000000F2`**, version code **15**, VBF letters **MX**.
 **Uninstall Volvo Connect Full, the old Volvo Connect S (`0x000000F1`),
 the Chengdu SensusCarPlay app (`0x000000E9`) and any other CarPlay app
 first** — this build shares the Chengdu receiver's shared-memory/mutex
@@ -54,18 +56,49 @@ Settings > CarPlay > General only if you want it. Leaving full view
 keeps music and the DIM map running. Start-with-the-car rescue file on a
 USB stick is named `SensusCarPlay-off` (the name inside the Chengdu
 receiver). Unofficial software, not affiliated with Volvo or Apple;
-install at your own risk. **Not tested in a car yet — try parked.**
+install at your own risk. **Tested on a 2020 Volvo XC90 (IHU 3.2);
+the car-status anomaly overlay is verified in CarPlay.**
 
-新 app ID `0x000000F2`，版本代码 13，VBF 字母 MV。装前先卸载 Volvo
+新 app ID `0x000000F2`，版本代码 15，VBF 字母 MX。装前先卸载 Volvo
 Connect Full、旧版 Volvo Connect S（F1）、成都 SensusCarPlay（E9）等
-其他 CarPlay app。仅 IHU 3.2、beta。尚未在车上测试，请停车试用。
+其他 CarPlay app。仅 IHU 3.2。已在 2020 XC90（IHU 3.2）实车测试，
+CarPlay 中车况异常浮窗已验证。
 
 The nis057489-core version, **Volvo Connect Full**, lives in
 [caiyangbiao/VolvoConnectfull](https://github.com/caiyangbiao/VolvoConnectfull).
 
 ## Changelog / 变动日记
 
-### 0.4.45S Chengdu core — 2027-01-01 (UNTESTED, local only / 未实车测试，仅本地，未发布)
+### 0.4.47S — 2027-01-01 (in-car verified / 已实车验证)
+- **Tested on a 2020 Volvo XC90, IHU 3.2: the car-status anomaly
+  overlay works in CarPlay.** The overlay never popped during CarPlay
+  navigation because the phone's picture is drawn over the QML page;
+  now the picture is scissored out of a strip at the top while an
+  anomaly is present (tall banner 9 s on a change / entering CarPlay,
+  then a slim strip that stays and re-expands every 30 s, picture
+  undistorted). Settings button in the small window: opens CarPlay
+  settings with the phone still plugged in (picture hidden, session
+  kept). Code 15, letters MX. / 2020 XC90（IHU 3.2）实车验证：CarPlay
+  中车况异常浮窗可用（画面顶部让出横幅带）；小窗口新增设置按钮，
+  不拔线进设置。
+
+### 0.4.46S — 2027-01-01
+- Replug auto-fullscreen fix (sound but no fullscreen after several
+  plug/unplug cycles): every new session arms a bounded fullscreen-ask
+  budget (8 asks, 2 s apart, tile included); a deliberate leave pauses
+  it for that session only. Page-bottom footer text and the tyre
+  pressure placeholder removed (no numeric tyre signal exists).
+  Code 14, letters MW. / 重新插拔自动全屏修复；去掉页脚与胎压占位数字。
+
+### 0.4.45S (MV fix rebuild) — 2027-01-01 (in-car verified / 已实车验证)
+- Touch mapping fixed (finger was reported 10 px left / 56 px above),
+  touch calibration stepper, wireless auto-fallback off by default,
+  first-plug auto-open watchdog, CarPlay lag optimizations, car-status
+  anomaly overlay, four-tab spacing. Code 13, letters MV.
+  / 触屏位置修复+校准、无线默认关闭、首次插入自动打开、卡顿优化、
+  车况异常浮窗。
+
+### 0.4.45S Chengdu core (MU, superseded by the MV fix above) — 2027-01-01
 - On in-car-working 0.4.44S: first-plug auto-open watchdog (auto-open
   listens from app start; phone on cable with no session 9 s -> receiver
   restarted by software, max 2, `[auto]` log milestones), CarPlay lag
@@ -190,3 +223,4 @@ The nis057489-core version, **Volvo Connect Full**, lives in
 ### 0.5.2S / 0.5.1S — 2026-12-31 (withdrawn)
 - Black CarPlay screen in the car; withdrawn the same day. Do not install.
   / 车上 CarPlay 黑屏，已撤回，请勿安装。
+
