@@ -1,13 +1,13 @@
 # Volvo Connect S
 
 A Homebrew repository for Volvo Sensus IHU 3.2 head units.
-**0.4.49S is in-car verified and is what Homebrew offers here.**
-Tested by Yang on a **2020 Volvo XC90, IHU 3.2**: 0.4.49S pass
-(2027-01-02; 0.4.48S/0.4.47S likewise verified there, incl. the
-car-status anomaly overlay in CarPlay.) / **0.4.49S 已实车验证，
+**0.4.50S is in-car verified and is what Homebrew offers here.**
+Tested by Yang on a **2020 Volvo XC90, IHU 3.2**: 0.4.50S pass
+(2027-01-02; 0.4.49S/0.4.48S/0.4.47S likewise verified there, incl. the
+car-status anomaly overlay in CarPlay.) / **0.4.50S 已实车验证，
 Homebrew 提供此版**（测试车型 2020 XC90、IHU 3.2）。
 
-**Volvo Connect S 0.4.49S = Lysview main/navigation interface**
+**Volvo Connect S 0.4.50S = Lysview main/navigation interface**
 (dashboard, WEX fuel prices, EN/中文， day/night, settings, Android Auto,
 browser; Zephyre195, in the Volvo Connect Full 0.4.1 merge by nis057489)
 **+ Chengdu SensusCarPlay 1.0.31-beta CarPlay core**
@@ -35,14 +35,14 @@ The Chengdu receiver is a 1.0.20-era core (it reports "1.0.20-beta"
 internally), so features klusekP 1.0.21 added are **not** in this build and
 their controls are removed, not left dead: CarPlay theme following the car,
 settings from the icon on the CarPlay screen (that icon presses Home;
-0.4.49S adds our own Volvo Connect S Settings pill in the picture corner),
+settings are reached from the half-screen tile button row),
 driver-display map on/off, compass / speed-limit / display-scale choices.
 Sound gains and independent nav volume remain (mixed on the host side).
 Full corresponding source is in `source/` (GPL); the Chengdu fork source is
 unpublished, so for the two binaries the corresponding source is
 this tree plus upstream klusekP (see `UPSTREAM.lock`).
 
-**Volvo Connect S 0.4.49S = Lysview 主界面**（仪表盘、WEX 油价、中英、
+**Volvo Connect S 0.4.50S = Lysview 主界面**（仪表盘、WEX 油价、中英、
 日夜、设置、Android Auto、浏览器）**+ 成都 SensusCarPlay 1.0.31-beta
 CarPlay 内核**（接收器/蓝牙程序保留原名、用其共享内存驱动；0.4.49S 等长修补身份字段：CarPlay 内名称/图标改为 VolvoConnectS；USB 有线
 优先、找不到手机自动转无线；门窗未关横幅）**+ 沃尔沃智联车况模块**。
@@ -51,8 +51,8 @@ CarPlay 内核**（接收器/蓝牙程序保留原名、用其共享内存驱动
 
 ## Install / 安装
 
-App ID **`0x000000F2`**, version code **18**, VBF letters **NA**
-(0.4.49S same-version rebuild; Homebrew offers this build).
+App ID **`0x000000F2`**, version code **19**, VBF letters **NB**
+(Homebrew offers this build).
 **Uninstall Volvo Connect Full, the old Volvo Connect S (`0x000000F1`),
 the Chengdu SensusCarPlay app (`0x000000E9`) and any other CarPlay app
 first** — this build shares the Chengdu receiver's shared-memory/mutex
@@ -64,18 +64,31 @@ keeps music and the DIM map running. Start-with-the-car rescue file on a
 USB stick is named `SensusCarPlay-off` (the name inside the Chengdu
 receiver). Unofficial software, not affiliated with Volvo or Apple;
 install at your own risk. **Tested vehicle: 2020 Volvo XC90
-(IHU 3.2) — 0.4.49S in-car verified there.**
+(IHU 3.2) — 0.4.50S in-car verified there.**
 
-新 app ID `0x000000F2`，版本代码 18，VBF 字母 NA（Homebrew 提供
-0.4.49S）。装前先卸载 Volvo
+新 app ID `0x000000F2`，版本代码 19，VBF 字母 NB（Homebrew 提供
+0.4.50S）。装前先卸载 Volvo
 Connect Full、旧版 Volvo Connect S（F1）、成都 SensusCarPlay（E9）等
 其他 CarPlay app。仅 IHU 3.2。测试车辆为 2020 XC90（IHU 3.2）：
-0.4.49S 已实车验证（测试通过）。
+0.4.50S 已实车验证（测试通过）。
 
 The nis057489-core version, **Volvo Connect Full**, lives in
 [caiyangbiao/VolvoConnectfull](https://github.com/caiyangbiao/VolvoConnectfull).
 
 ## Changelog / 变动日记
+
+### 0.4.50S — 2027-01-02 (in-car verified / 已实车验证)
+- On in-car-verified 0.4.49S (2020 XC90, IHU 3.2). Yang photo
+  feedback: bottom-right CarPlay "Volvo Connect S Settings" pill
+  removed entirely (fullscreen + live tile, incl. native corner cut
+  and touch exclusion — full CarPlay picture restored; settings from
+  the half-screen tile button row). Anomaly overlay shows 10 seconds
+  only on anomaly change / entering CarPlay, then hides completely
+  (no persistent strip, no re-expand). Code 19, letters NB.
+  In-car verified by Yang (2020 XC90, IHU 3.2); Homebrew offers 0.4.50S.
+  / 去掉 CarPlay 右下角设置 pill（全屏+半屏，画面完整恢复，设置从
+  半屏按钮栏进入）；车况异常浮窗只显示 10 秒后完全隐藏。已实车验证
+  （2020 XC90、IHU 3.2），Homebrew 提供此版。
 
 ### 0.4.49S — 2027-01-02 (in-car verified / 已实车验证)
 - **Same-version rebuild, code 18, letters NA** (Yang corrections):
