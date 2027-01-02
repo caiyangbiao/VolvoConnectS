@@ -314,7 +314,7 @@ int carplay_place(int place, int x, int y, int w, int h)
   /* Leaving full view hides the picture but keeps the session (carplay_show(0) from
    * onFullChanged); live stays LIVE_YES, so without this the dashboard stays hidden
    * behind a black screen on return, with no tile to tap. Resume what was wanted. */
-  if (place_full && resume_wanted && running == 1) { wanted = 1; resume_wanted = 0; carplay_settings = 0; LOG("[host] back in full view, CarPlay too"); }
+  if (place_full && resume_wanted && running == 1 && !carplay_settings) { wanted = 1; resume_wanted = 0; LOG("[host] back in full view, CarPlay too"); }
   return apply_place();
 }
 
@@ -496,7 +496,7 @@ void carplay_settings_set(int on)
 }
 void carplay_banner_set(int h)
 {
-  int v = h < 0 ? 0 : h > 180 ? 180 : h;
+  int v = h < 0 ? 0 : h > 230 ? 230 : h;   /* 0.4.48S: strip height grows per alert line, capped */
   if (v != banner_h) { banner_h = v; LOG("[host] anomaly banner strip %d px", v); }
 }
 void carplay_touch_cal_set(int dy)
@@ -654,7 +654,9 @@ static DWORD beat(void *)
     Sleep(20);                                          /* upstream watch() cadence: fresh pictures and place changes */
     if (!shared::area) continue;
     const unsigned request = __atomic_exchange_n(&shared::area->viewRequest, 0u, __ATOMIC_ACQ_REL);
-    if (request == shared::Expand && running == 1) {
+    if (request == shared::Expand && running == 1 && carplay_settings) {
+      LOG("[host] phone Expand request held: settings are open (0.4.48S 30 s auto-return)");
+    } else if (request == shared::Expand && running == 1) {
       expand_asked++;
       LOG("[auto] session %u: the phone asks for the whole screen (live tile)", session_gen);
       if (session_on && !place_full && dismissed_gen != session_gen) arm_expand("phone Expand request", GetTickCount());
@@ -663,7 +665,8 @@ static DWORD beat(void *)
     else if (shared::area->wantFull != want_full_seen) {
       want_full_seen = shared::area->wantFull;
       LOG("[auto] session %u: the receiver asks for the whole screen (wantFull %u)", session_gen, want_full_seen);
-      if (running == 1 && seen.now) { wanted = 1; resume_wanted = 0; arm_expand("receiver wantFull", GetTickCount()); }
+      if (running == 1 && seen.now && carplay_settings) LOG("[host] receiver wantFull held: settings are open (0.4.48S)");
+      else if (running == 1 && seen.now) { wanted = 1; resume_wanted = 0; arm_expand("receiver wantFull", GetTickCount()); }
     }
     shared::area->window = GetTickCount() | 1;
     shared::area->seen = wanted;
