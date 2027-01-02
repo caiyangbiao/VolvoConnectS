@@ -4,7 +4,7 @@ namespace hw {
 // Called only by the direct afterRendering connection. Repaint the last
 // texture even between decoder callbacks since Qt clears its framebuffer.
 static Rect where;                                       // of the picture, from the lower left corner
-static Counter broken,tile,across;                       // across: how much of the width is shown (shared.h)
+static Counter broken,tile,across,strip;                 // strip: px at the top of the picture left to the QML anomaly banner (scissored out)                       // across: how much of the width is shown (shared.h)
 static U paint(bool show) {
     static U program, packedProgram, tex[2], width, height;
     bool playing=motion.active.get() && motion.takes.get() && !broken.get();
@@ -38,6 +38,7 @@ static U paint(bool show) {
     SP_GL(TexSubImage2D,void,U,int,int,int,int,int,U,U,const void*);
     SP_GL(GetIntegerv,void,U,int*);
     SP_GL(Viewport,void,int,int,int,int);
+    SP_GL(Scissor,void,int,int,int,int);
     SP_GL(IsEnabled,Byte,U);
     SP_GL(Enable,void,U);
     SP_GL(Disable,void,U);
@@ -97,8 +98,8 @@ static U paint(bool show) {
     if(!upload && !width) return 0;
     const U vw=upload?motion.vw:width,vh=upload?motion.vh:height;
     const U texture=0xDE1, array=0x8892, unit=0x84C0;
-    int viewport[4],prev,active,bound[2],buffer,align;
-    GetIntegerv(0xBA2,viewport); GetIntegerv(0x8B8D,&prev);
+    int viewport[4],scissorBox[4],prev,active,bound[2],buffer,align;
+    GetIntegerv(0xBA2,viewport); GetIntegerv(0xC10,scissorBox); GetIntegerv(0x8B8D,&prev);
     GetIntegerv(0x84E0,&active); GetIntegerv(0x8894,&buffer);
     GetIntegerv(0xCF5,&align); PixelStorei(0xCF5,1);
     U caps[]={0xBE2,0xB71,0xB90,0xC11,0xB44};
@@ -120,6 +121,12 @@ static U paint(bool show) {
     // The phone rounds its corners itself, 44 lines of a picture 748 wide. A little less, for the case that it does not do it in one of the layouts
     const float radius=small ? 33.f : 40.f;
     const float bend[]={both ? where.w/2/radius : 0.f,both ? where.h/2/radius : 0.f,1/radius};
+    auto draw=[&]() {   // the quad, minus the anomaly banner strip at the top
+        int cut=(int)strip.get(); if(cut<0) cut=0; if(cut>where.h-120) cut=where.h-120;
+        if(cut>0) { Enable(0xC11); Scissor(where.x,where.y,where.w,where.h-cut); }
+        Viewport(where.x,where.y,where.w,where.h); DrawArrays(5,0,4);
+        if(cut>0) Disable(0xC11);
+    };
     auto direct=[&]() -> bool {
         const auto &f=motion.frame;
         if(!packedProgram || motion.copyOnly.get()) return false;
@@ -187,7 +194,7 @@ static U paint(bool show) {
             Uniform2fv(GetUniformLocation(packedProgram,"crop"),1,extent);
             Uniform4fv(area,1,extent);
             Uniform3fv(GetUniformLocation(packedProgram,"bend"),1,bend);
-            if(show) { Viewport(where.x,where.y,where.w,where.h); DrawArrays(5,0,4); }
+            if(show) draw();
         }
         // Never return client memory to OMX while the GPU might still read it.
         Finish();
@@ -223,7 +230,7 @@ static U paint(bool show) {
             if(upload) TexSubImage2D(texture,0,0,0,vw>>i,vh>>i,fmt,0x1401,motion.pixels+i*vw*vh);
         }
         width=vw; height=vh;
-        if(show) { Viewport(where.x,where.y,where.w,where.h); DrawArrays(5,0,4); }
+        if(show) draw();
     }
     U error=GetError();
     BindBuffer(array,attr[5]); VertexAttribPointer(0,attr[1],attr[3],attr[4],attr[2],ptr);
@@ -232,7 +239,7 @@ static U paint(bool show) {
     for(U i=0;i<5;i++) if(enabled[i]) Enable(caps[i]);
     for(U i=0;i<2;i++) { ActiveTexture(unit+i); BindTexture(texture,bound[i]); }
     ActiveTexture(active); UseProgram(prev); PixelStorei(0xCF5,align);
-    Viewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+    Viewport(viewport[0],viewport[1],viewport[2],viewport[3]); Scissor(scissorBox[0],scissorBox[1],scissorBox[2],scissorBox[3]);
     if(upload) motion.ready.put(imported ? Motion::Retained : Motion::Empty);
     if(error) return error;
     if(fresh && show) motion.drawn.put(motion.drawn.get()+1);
