@@ -1,62 +1,417 @@
-// Lysview - what the car says about itself (view/car.c): doors, windows, tyres, fuel and trip.
+// 车况模块 Vehicle status: the complete car-status module of 沃尔沃智联
+// SensusLink (by PaiPai, GPL-3.0 as declared by its author), extracted from
+// its PAGE 1 （车况总成： stage, 14-signal split, summary + calibration bar,
+// 2x2 telemetry cards, IAQS) and adapted to this shell:
+//   - signals come from view/car.c as the `says` string (QVICIFCarSignal,
+//     calibration-relative: 14 parts now vs the all-shut baseline), from
+//     which the SensusLink properties carPartMask / carTyreMask / carNorm /
+//     carAir / carRange / fuel / speed are derived below;
+//   - SensusLink's 3 model classes （轿车/SUV/旅行） become our 9 models with
+//     day/night top-view images and animated doors; the side view uses the
+//     shell's side picture plus SensusLink's 14-chip sensor matrix;
+//   - Lysview style (theme, EN/中文， day/night) instead of SensusLink's
+//     dark-only palette; no demo psi/seatbelt data: tyre state is the real
+//     calibration-relative warning, as in SensusLink.
+// 0.4.45S numeric tyre pressure, investigated: QVICIFCarSignal gives one
+// byte per tyre (view/car.c car_info.tyre[4]) with no unit or scale, and
+// SensusLink only ever turns it into the carTyreMask warning bits; the
+// struct's numeric values are fuel/speed/range. There is no real psi/kPa
+// source, so the corner cards show the warning plus a "-- psi / -- kPa"
+// placeholder (tyreNumericText) ready to wire if a source ever appears.
+// No numbers are invented.
+// The dashboard (main.qml) reads day/there/known/wrong/alarm/summary/
+// statusLine/reach/far from this module through its Loader stand-in.
 import QtQuick 2.0
 
 Item {
     id: car
-    property string says: ""                      // any word, whether "all shut" was tapped, 14 numbers now, 14 when all was shut, 3 units, 4 values, night
+    property string says: ""      // any, calibrated, 14 now, 14 all-shut, 3 units, 4 values, night, air, climate x2
     property var n: says === "" ? [] : says.split(" ").map(Number)
-    property bool there: n.length === 38 && n[0] === 1
+    property bool there: n.length >= 38 && n[0] === 1
     property bool known: there && n[1] === 1
+    signal learn()                // calibrate: everything is shut and right now
+
+    // ---- SensusLink signal properties, derived from the shell's `says` ----
+    // 14 parts: bit0..3 doors FL FR RL RR, bit4 tailgate, bit5..8 windows,
+    // bit9 sunroof, bit10..13 tyres FL FR RL RR. A bit is set when the part
+    // differs from the all-shut baseline (and calibration exists).
+    property int carPartMask: {
+        if (!known) return 0
+        var heard = false, mask = 0, k
+        for (k = 2; k < 12; k++) if (n[k] !== 0) heard = true   // all 0: nothing heard yet
+        if (!heard) return 0
+        for (k = 0; k < 14; k++) if (n[2 + k] !== n[16 + k]) mask |= (1 << k)
+        return mask
+    }
+    property int carTyreMask: (carPartMask >> 10) & 15
+    property int carNorm: known ? 1 : 0
+    property int carAir: n.length > 38 ? n[38] : 0              // IAQS
+    property int carDoors: {                                    // SensusLink: differing parts count
+        var c = 0; for (var k = 0; k < 14; k++) if (carPartMask & (1 << k)) c++; return c
+    }
     property var units: [["l/100 km", "km/l", "mpg", "mpg (US)"], ["km/h", "mph"], ["km", "mi"]]
-
-    // names of the parts from..to whose number is not the one it was when all was shut
-    function other(from, names) {
-        var o = [], heard = false, k
-        for (k = 2; k < 12; k++) if (n[k] !== 0) heard = true      // all 0: nothing is known of them yet
-        if (!heard) return o
-        for (var i = 0; i < names.length; i++) if (n[2 + from + i] !== n[16 + from + i]) o.push(names[i])
-        return o
+    function amount(value, unit, scale) {
+        return n[33 + value] > 0 && n[33 + value] < 10000 && units[unit][n[30 + unit]]
+            ? (n[33 + value] / scale).toFixed(scale > 1 ? 1 : 0) : ""
     }
-    property var doors: known ? other(0, ["driver", "front passenger", "behind driver", "behind passenger", "boot"]) : []
-    property var windows: known ? other(5, ["driver", "front passenger", "behind driver", "behind passenger", "roof"]) : []
-    property var tyres: known ? other(10, ["front left", "front right", "rear left", "rear right"]) : []
-    function tell(from, count, list, fine, bad) {
-        if (!there) return plane.tr("No word from the car yet", "尚未收到车辆信息")
-        if (!known) return plane.tr("The car sends ", "车辆发送 ") + n.slice(2 + from, 2 + from + count).join(" ")
-        return list.length === 0 ? fine : list.length > 2 ? bad + list.length + plane.tr(" of ", "/") + count : bad + list.join(", ")
-    }
-    property string summary: !there ? "" : !known ? "" : doors.length ? tell(0, 5, doors, "", plane.tr("Open: ", "打开：")) : windows.length ? plane.tr("A window is open", "有车窗打开") : tyres.length ? plane.tr("Check the tyres", "请检查轮胎") : low ? plane.tr("Low fuel", "油量低") : plane.tr("All shut", "全部关闭")
-
-    function amount(value, unit, scale) { return n[33 + value] > 0 && n[33 + value] < 10000 && units[unit][n[30 + unit]] ? (n[33 + value] / scale).toFixed(scale > 1 ? 1 : 0) + " " + units[unit][n[30 + unit]] : "" }
-    // shortcut: whether the car sends tenths is not known, and seen from the average: nobody drives 30 L/100 km or 100 MPG.
+    // whether the car sends fuel in tenths is not known; seen from the average:
+    // nobody drives 30 L/100 km or 100 MPG (shell's existing heuristic).
     property int tenths: there && n[33] > (n[30] > 1 ? 100 : 30) ? 10 : 1
+    property string fuelUnit: there && units[0][n[30]] ? units[0][n[30]] : "l/100 km"
+    property string speedUnit: there && units[1][n[31]] ? units[1][n[31]] : "km/h"
+    property int carRange: there && amount(3, 2, 1) ? n[36] : 0
+    property string carAvgFuel: there ? amount(0, 0, tenths) : ""
+    property string carNowFuel: there ? amount(2, 0, tenths) : ""
+    property string carAvgSpeed: there ? amount(1, 1, 1) : ""
     property bool day: there && n[37] === 0
-    property bool low: reach > 0 && reach < (far === "mi" ? 50 : 80)
-    // what is worth a message; a window is not
-    property string alarm: doors.length === 1 ? ({ "driver": plane.tr("Driver's door is open", "驾驶员车门打开"), "front passenger": plane.tr("Passenger's door is open", "副驾驶车门打开"), "behind driver": plane.tr("Door behind you is open", "驾驶员后方车门打开"), "behind passenger": plane.tr("Rear passenger's door is open", "后排乘客车门打开"), "boot": plane.tr("Boot is open", "后备箱打开") })[doors[0]]
-                         : doors.length ? doors.length + plane.tr(" doors are open", " 扇车门打开") : tyres.length ? plane.tr("Check the ", "请检查") + tyres[0] + plane.tr(" tyre", "轮胎") : low ? plane.tr("Low fuel", "油量低") : ""
-    property bool wrong: low || doors.length + windows.length + tyres.length > 0
-    property int reach: amount(3, 2, 1) ? n[36] : 0         // how far it goes, 0: not known
+    property int reach: carRange
     property string far: reach ? units[2][n[32]] : ""
-    property string fuelNow: there ? amount(2, 0, tenths) : ""
-    property string fuel: there ? amount(0, 0, tenths) : ""
-    property string speed: there ? amount(1, 1, 1) : ""
+    property bool low: reach > 0 && reach < (far === "mi" ? 50 : 80)
 
-    signal learn()
-
-    Text { font.family: plane.fontFamily; id: number; objectName: "left"; x: 30; y: 104; visible: car.reach > 0; text: car.reach; color: theme.text; font.pixelSize: car.reach > 999 ? 118 : 148; font.weight: Font.Light }
-    Text { font.family: plane.fontFamily;
-        objectName: "leftUnit"
-        x: 36; y: 290; width: 290; wrapMode: Text.WordWrap; color: theme.text2; font.pixelSize: 26
-        text: car.reach ? (car.far === "mi" ? plane.tr("miles to empty", "英里续航") : plane.tr("km to empty", "公里续航")) : plane.tr("No word from the car yet", "尚未收到车辆信息")
+    // ---- SensusLink helper functions, adapted (EN/中文） ----
+    function partOpen(bit) { return carNorm === 1 && ((carPartMask & (1 << bit)) !== 0) }
+    function tyreAlert(bit) { return carNorm === 1 && ((carTyreMask & (1 << bit)) !== 0) }
+    function airLabel(a) {
+        return a <= 0 ? plane.tr("Air good", "空气优") : a === 1 ? plane.tr("Air fair", "空气良")
+                      : plane.tr("Air poor", "空气不好")   // 0.4.45S: no "use recirculation" advice
     }
-    Key { objectName: "allShut"; x: 30; y: 372; width: 290; visible: car.there && !car.known; label: plane.tr("Set as all shut", "设为全部关闭"); strong: true; onTapped: car.learn() }
-    Panel {
-        y: 500
-        Stop { objectName: "doorStop"; aside: true; name: plane.tr("Doors and boot", "车门和后备箱"); reached: car.known; warn: car.doors.length > 0; detail: car.tell(0, 5, car.doors, plane.tr("All shut", "全部关闭"), plane.tr("Open: ", "打开：")) }
-        Stop { objectName: "windowStop"; aside: true; name: plane.tr("Windows and roof", "车窗和天窗"); reached: car.known; warn: car.windows.length > 0; detail: car.tell(5, 5, car.windows, plane.tr("All shut", "全部关闭"), plane.tr("Open: ", "打开：")) }
-        Stop { objectName: "tyreStop"; aside: true; name: plane.tr("Tyres", "轮胎"); reached: car.known; warn: car.tyres.length > 0; detail: car.tell(10, 4, car.tyres, plane.tr("No warning", "无警告"), plane.tr("Check: ", "检查：")) }
-        Stop { objectName: "fuelStop"; aside: true; name: plane.tr("Fuel use now", "当前油耗"); detail: car.fuelNow || plane.tr("Not told", "未提供") }
-        Stop { objectName: "tripStop"; aside: true; name: plane.tr("Average", "平均"); last: true; detail: car.fuel && car.speed ? car.fuel + " at " + car.speed : car.fuel || car.speed || plane.tr("Not told", "未提供") }
+    function sideLabel(dBit, wBit, name) {
+        var d = partOpen(dBit), w = partOpen(wBit)
+        if (d && w) return name + plane.tr(" door+window open", "门窗未关")
+        if (d) return name + plane.tr(" door open", "门未关")
+        if (w) return name + plane.tr(" window open", "窗未关")
+        return ""
+    }
+    property var partNames: [plane.tr("Front left door", "左前门"), plane.tr("Front right door", "右前门"),
+        plane.tr("Rear left door", "左后门"), plane.tr("Rear right door", "右后门"),
+        plane.tr("Tailgate", "后尾门"), plane.tr("Front left window", "左前窗"),
+        plane.tr("Front right window", "右前窗"), plane.tr("Rear left window", "左后窗"),
+        plane.tr("Rear right window", "右后窗"), plane.tr("Sunroof", "天窗"),
+        plane.tr("Front left tyre", "左前胎压"), plane.tr("Front right tyre", "右前胎压"),
+        plane.tr("Rear left tyre", "左后胎压"), plane.tr("Rear right tyre", "右后胎压")]
+    function alertDetailText() {
+        if (!there) return plane.tr("No word from the car yet", "尚未收到车辆信息")
+        if (carNorm === 0) return plane.tr("Not calibrated: shut all doors, windows and sunroof, then Calibrate",
+                                           "未校准：关好全部车门车窗天窗后点右侧校准")
+        var list = []
+        for (var i = 0; i < 14; i++) if (carPartMask & (1 << i)) list.push(partNames[i])
+        if (list.length === 0) return plane.tr("All 14 shut · tyres OK", "14 路门窗天窗全部闭锁 · 四轮胎压正常")
+        if (list.length <= 3) return plane.tr("Issues: ", "异常：") + list.join(" · ")
+        return plane.tr("Issues: ", "异常：") + list.slice(0, 3).join(" · ")
+             + plane.tr(" and ", " 等 ") + list.length + plane.tr(" items", " 项")
+    }
+    // numeric pressure placeholder: no real psi/kPa signal exists (see header)
+    function tyreNumericText(bit) { return "-- psi · -- kPa" }
+    // every differing part, for the floating overlay over CarPlay (main.qml)
+    property int anomalyMask: carPartMask
+    property string anomaly: {
+        if (!known || carPartMask === 0) return ""
+        var list = []
+        for (var i = 0; i < 14; i++) if (carPartMask & (1 << i)) list.push(partNames[i])
+        return plane.tr("Check: ", "请检查：") + list.join(" · ")
+    }
+    function tyreText(bit) {
+        if (!there) return plane.tr("No signal", "无信号")
+        if (carNorm === 0) return plane.tr("To calibrate", "待校准")
+        return tyreAlert(bit) ? plane.tr("Tyre warning", "胎压异动") : plane.tr("Tyre OK", "胎压正常")
+    }
+    property int issueCount: carDoors + (low ? 1 : 0)
+    property string statusLine: !there ? plane.tr("No word from the car yet", "尚未收到车辆信息")
+                              : !known ? plane.tr("Not calibrated", "未校准")
+                              : carDoors ? plane.tr("Issues: ", "异常 ") + carDoors + plane.tr("", " 项")
+                              : plane.tr("All shut · tyres OK", "全部闭锁 · 胎压正常")
+    property string summary: known ? statusLine : ""
+    property bool wrong: low || carDoors > 0
+    // what is worth a message on top of every page; a window is not
+    property string alarm: {
+        var doors = []
+        for (var i = 0; i < 5; i++) if (partOpen(i)) doors.push(i)
+        if (doors.length === 1) return [plane.tr("Driver's door is open", "驾驶员车门打开"),
+            plane.tr("Passenger's door is open", "副驾驶车门打开"),
+            plane.tr("Door behind you is open", "驾驶员后方车门打开"),
+            plane.tr("Rear passenger's door is open", "后排乘客车门打开"),
+            plane.tr("Boot is open", "后备箱打开")][doors[0]]
+        if (doors.length) return doors.length + plane.tr(" doors are open", " 扇车门打开")
+        for (var t = 0; t < 4; t++) if (tyreAlert(t))
+            return plane.tr("Check the ", "请检查") + partNames[10 + t]
+        return low ? plane.tr("Low fuel", "油量低") : ""
+    }
+
+    // ---- models / view (our 9 top images in SensusLink's 3-class stage) ----
+    property var models: ["XC90", "XC60", "XC40", "S90", "S60", "V90", "V60", "EX90", "EX30"]
+    property var aspects: [0.4422, 0.4516, 0.4734, 0.4156, 0.4375, 0.4203, 0.45, 0.4328, 0.4778]
+    property var roofs: [[0.295,0.705,0.435,0.73],[0.3,0.7,0.42,0.68],[0.3,0.7,0.47,0.735],[0.35,0.65,0.465,0.565],
+                         [0.35,0.65,0.475,0.6],[0.3,0.7,0.42,0.78],[0.3,0.7,0.48,0.77],[0.26,0.74,0.38,0.76],[0.27,0.73,0.36,0.72]]
+    property int model: Math.max(0, Math.min(8, Number(plane.choices[5]) || 0))
+    property int carView: Number(plane.choices[6]) === 1 ? 1 : 0    // 0 top, 1 side
+    property bool calibHint: false
+    Timer { id: calibTimer; interval: 2600; onTriggered: car.calibHint = false }
+    function doCalibrate() { car.learn(); calibHint = true; calibTimer.restart() }
+
+    property color cWarn: "#e5484d"        // door / tailgate / tyre (SensusLink red)
+    property color cAmber: theme.warn      // window / sunroof (SensusLink gold)
+
+    // ---- toolbar: model cycle + IAQS + top/side switch (SensusLink stage top bar) ----
+    Item {
+        x: 24; y: 84; width: parent.width - 48; height: 48
+        Rectangle {
+            width: 190; height: 48; radius: 24; color: modelPress.pressed ? theme.line : theme.card
+            Text { font.family: plane.fontFamily; anchors.centerIn: parent
+                   text: car.models[car.model] + "  ›"; color: theme.text; font.pixelSize: 24 }
+            MouseArea { id: modelPress; anchors.fill: parent
+                        onClicked: plane.choose(5, (car.model + 1) % 9) }
+        }
+        Text { font.family: plane.fontFamily; anchors.centerIn: parent
+               text: "IAQS " + car.airLabel(car.carAir)
+               color: car.carAir <= 1 ? theme.good : theme.warn; font.pixelSize: 22; font.weight: Font.Bold }
+        Rectangle {
+            anchors.right: parent.right; width: 216; height: 48; radius: 24; color: theme.card
+            Row {
+                x: 4; y: 4; spacing: 4
+                Repeater {
+                    model: [plane.tr("Top", "俯视"), plane.tr("Side", "侧视")]
+                    Rectangle {
+                        width: 102; height: 40; radius: 20
+                        color: car.carView === index ? theme.main : "transparent"
+                        Text { font.family: plane.fontFamily; anchors.centerIn: parent; text: modelData
+                               color: car.carView === index ? theme.mainText : theme.text2; font.pixelSize: 21 }
+                        MouseArea { anchors.fill: parent; onClicked: plane.choose(6, index) }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- stage card (SensusLink carStage) ----
+    Rectangle {
+        id: stage
+        x: 24; y: 144; width: parent.width - 48; height: 396; radius: 30; color: theme.card
+        Rectangle {     // SensusLink top accent line: gold, red when something is open
+            x: 40; y: 0; width: parent.width - 80; height: 3; radius: 2
+            color: car.carPartMask !== 0 ? car.cWarn : theme.warn; opacity: 0.8
+        }
+
+        // top view: our 9-model image, animated doors, SensusLink corner tyre
+        // cards with leader lines and door/window labels beside the car
+        Item {
+            id: topView
+            visible: car.carView === 0
+            anchors.fill: parent
+            property real carH: 300
+            property real carW: carH * car.aspects[car.model]
+            property real carX: (width - carW) / 2
+            property real carY: 14
+            Image {
+                id: topCarImg
+                x: topView.carX; y: topView.carY; width: topView.carW; height: topView.carH
+                source: "top-" + car.models[car.model].toLowerCase() + (theme.day ? "-white.png" : "-black.png")
+                fillMode: Image.Stretch; smooth: true
+                MouseArea { anchors.fill: parent; onClicked: plane.choose(6, 1) }
+            }
+            // sunroof frame, slides back when open (bit9)
+            Rectangle {
+                property var r: car.roofs[car.model]
+                x: topView.carX + r[0] * topView.carW; width: (r[1] - r[0]) * topView.carW
+                y: topView.carY + r[2] * topView.carH + (car.partOpen(9) ? (r[3] - r[2]) * topView.carH * 0.42 : 0)
+                height: (r[3] - r[2]) * topView.carH * 0.55
+                color: "transparent"; border.width: 4; border.color: "#ffd60a"; radius: 10
+                visible: car.partOpen(9)
+                Behavior on y { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+            }
+            // tailgate badge (bit4)
+            Rectangle {
+                visible: car.partOpen(4)
+                anchors.horizontalCenter: topCarImg.horizontalCenter
+                y: topView.carY + topView.carH - 30; width: 150; height: 32; radius: 16
+                color: car.cWarn
+                Text { font.family: plane.fontFamily; anchors.centerIn: parent
+                       text: plane.tr("Tailgate open", "后尾门未关"); color: "#ffffff"; font.pixelSize: 18 }
+            }
+            // animated doors (bits0..3) with glass (bits5..8)
+            Repeater {
+                model: 4
+                Item {
+                    property bool isLeft: index % 2 === 0
+                    property bool front: index < 2
+                    property real len: topView.carH * (front ? 0.17 : 0.16)
+                    x: isLeft ? topView.carX + 2 : topView.carX + topView.carW - 2
+                    y: topView.carY + topView.carH * (front ? 0.38 : 0.555)
+                    width: 1; height: len
+                    rotation: car.partOpen(index) ? (isLeft ? 65 : -65) : 0
+                    transformOrigin: isLeft ? Item.TopLeft : Item.TopRight
+                    Behavior on rotation { NumberAnimation { duration: 550; easing.type: Easing.OutCubic } }
+                    Rectangle {
+                        x: parent.isLeft ? 0 : -26; width: 26; height: parent.len; radius: 8
+                        color: theme.day ? "#e8e8e8" : "#151515"; opacity: car.partOpen(index) ? 0.92 : 0
+                        Behavior on opacity { NumberAnimation { duration: 300 } }
+                    }
+                    Rectangle {
+                        x: parent.isLeft ? -3 : -2; width: 5; height: parent.len; radius: 2
+                        color: car.cWarn; visible: car.partOpen(index)
+                    }
+                }
+            }
+            // door/window labels beside the car (SensusLink sideLabel badges)
+            Repeater {
+                model: [[0, 5, plane.tr("Front left", "左前"), 0.30], [1, 6, plane.tr("Front right", "右前"), 0.30],
+                        [2, 7, plane.tr("Rear left", "左后"), 0.50], [3, 8, plane.tr("Rear right", "右后"), 0.50]]
+                Rectangle {
+                    property string label: car.sideLabel(modelData[0], modelData[1], modelData[2])
+                    property bool doorHit: car.partOpen(modelData[0])
+                    visible: label !== ""
+                    x: modelData[0] % 2 === 0 ? topView.carX - 196 : topView.carX + topView.carW + 16
+                    y: topView.carY + topView.carH * modelData[3]; width: 180; height: 34; radius: 17
+                    color: doorHit ? car.cWarn : car.cAmber
+                    Text { font.family: plane.fontFamily; anchors.centerIn: parent; text: parent.label
+                           color: doorHit ? "#ffffff" : "#14161a"; font.pixelSize: 18 }
+                }
+            }
+            // four tyre cards in the corners (SensusLink FL/FR/RL/RR + leader lines)
+            Repeater {
+                model: [[0, plane.tr("Front left FL", "左前轮 FL")], [1, plane.tr("Front right FR", "右前轮 FR")],
+                        [2, plane.tr("Rear left RL", "左后轮 RL")], [3, plane.tr("Rear right RR", "右后轮 RR")]]
+                Item {
+                    // four corners: equal 18px side margins, equal card size,
+                    // top row 18 from the stage top, bottom row ending 14
+                    // above the summary bar (stage 396 - 66 bar - 14 - 78)
+                    x: modelData[0] % 2 === 0 ? 18 : stage.width - 18 - 176
+                    y: modelData[0] < 2 ? 18 : 238; width: 176; height: 78
+                    Rectangle {
+                        anchors.fill: parent; radius: 16; color: theme.surface
+                        border.width: 2
+                        border.color: car.tyreAlert(modelData[0]) ? car.cWarn
+                                    : car.carNorm === 1 ? theme.good : theme.line
+                        Column {
+                            x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                            Text { font.family: plane.fontFamily; text: modelData[1]
+                                   color: theme.text2; font.pixelSize: 16 }
+                            Text { font.family: plane.fontFamily; text: car.tyreText(modelData[0])
+                                   color: car.tyreAlert(modelData[0]) ? car.cWarn
+                                        : car.carNorm === 1 ? theme.good : theme.text
+                                   font.pixelSize: 21; font.weight: Font.Bold }
+                            Text { font.family: plane.fontFamily; text: car.tyreNumericText(modelData[0])
+                                   color: theme.text2; font.pixelSize: 15 }
+                        }
+                    }
+                    Rectangle {     // leader line toward the wheel
+                        x: modelData[0] % 2 === 0 ? 176 : -52; y: 38; width: 52; height: 2
+                        color: car.tyreAlert(modelData[0]) ? car.cWarn : theme.line
+                    }
+                }
+            }
+        }
+
+        // side view: side picture + SensusLink 14-chip sensor matrix (2 x 7)
+        Item {
+            visible: car.carView === 1
+            anchors.fill: parent
+            Image {
+                anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 520; height: 190
+                source: "car" + theme.end; fillMode: Image.PreserveAspectFit; smooth: true
+                MouseArea { anchors.fill: parent; onClicked: plane.choose(6, 0) }
+            }
+            Text { font.family: plane.fontFamily; x: 22; y: 14; text: car.models[car.model]
+                   color: theme.text2; font.pixelSize: 19; font.weight: Font.Bold }
+            Grid {
+                x: 18; y: 206; columns: 7; columnSpacing: 6; rowSpacing: 8
+                Repeater {
+                    model: [[0, plane.tr("FL door", "左前门"), 0], [1, plane.tr("FR door", "右前门"), 0],
+                            [2, plane.tr("RL door", "左后门"), 0], [3, plane.tr("RR door", "右后门"), 0],
+                            [4, plane.tr("Tailgate", "后尾门"), 0], [9, plane.tr("Sunroof", "天窗"), 1],
+                            [10, plane.tr("FL tyre", "左前胎"), 2], [5, plane.tr("FL window", "左前窗"), 1],
+                            [6, plane.tr("FR window", "右前窗"), 1], [7, plane.tr("RL window", "左后窗"), 1],
+                            [8, plane.tr("RR window", "右后窗"), 1], [11, plane.tr("FR tyre", "右前胎"), 2],
+                            [12, plane.tr("RL tyre", "左后胎"), 2], [13, plane.tr("RR tyre", "右后胎"), 2]]
+                    Rectangle {
+                        property bool hit: car.partOpen(modelData[0])
+                        property bool isWin: modelData[2] === 1
+                        width: (stage.width - 36 - 36) / 7; height: 52; radius: 12
+                        color: hit ? (isWin ? car.cAmber : car.cWarn) : theme.surface
+                        border.width: 1
+                        border.color: hit ? "transparent" : car.carNorm === 1 ? theme.good : theme.line
+                        Column {
+                            anchors.centerIn: parent; spacing: 1
+                            Text { font.family: plane.fontFamily; anchors.horizontalCenter: parent.horizontalCenter
+                                   text: modelData[1]; font.pixelSize: 16
+                                   color: hit ? (isWin ? "#14161a" : "#ffffff") : theme.text }
+                            Text { font.family: plane.fontFamily; anchors.horizontalCenter: parent.horizontalCenter
+                                   font.pixelSize: 15; font.weight: Font.Bold
+                                   text: car.carNorm === 0 ? "--"
+                                       : hit ? (modelData[2] === 2 ? plane.tr("Warning", "异常") : plane.tr("Open", "未关"))
+                                             : plane.tr("OK", "正常")
+                                   color: car.carNorm === 0 ? theme.text2
+                                        : hit ? (isWin ? "#14161a" : "#ffffff") : theme.good }
+                        }
+                    }
+                }
+            }
+        }
+
+        // summary + calibration bar (SensusLink stage bottom bar)
+        Item {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 66
+            Text {
+                font.family: plane.fontFamily
+                anchors { left: parent.left; leftMargin: 22; right: calibBtn.left; rightMargin: 12
+                          verticalCenter: parent.verticalCenter }
+                elide: Text.ElideRight
+                text: car.calibHint ? plane.tr("✓ All-shut baseline saved", "✓ 已锁存 14 路全关基准")
+                                    : car.alertDetailText()
+                color: car.calibHint ? theme.good : car.carPartMask !== 0 ? car.cWarn : theme.text2
+                font.pixelSize: 20
+            }
+            Rectangle {
+                id: calibBtn
+                anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                width: 210; height: 48; radius: 24
+                color: car.calibHint ? theme.good : calibPress.pressed ? theme.mainDown : theme.main
+                Text { font.family: plane.fontFamily; anchors.centerIn: parent
+                       text: car.calibHint ? plane.tr("✓ Baseline saved", "✓ 基准已更新")
+                             : car.carNorm === 1 ? plane.tr("Recalibrate", "重新校准基准")
+                                                 : plane.tr("Calibrate all-shut", "校准全关基准")
+                       color: theme.mainText; font.pixelSize: 20 }
+                MouseArea { id: calibPress; anchors.fill: parent; onClicked: car.doCalibrate() }
+            }
+        }
+    }
+
+    // ---- 2x2 telemetry cards (SensusLink: range / avg fuel / instant / avg speed) ----
+    Grid {
+        x: 24; y: 552; columns: 2; columnSpacing: 14; rowSpacing: 10
+        Repeater {
+            model: [[plane.tr("Range to empty · RANGE", "表显续航里程 · RANGE"),
+                     car.carRange > 0 ? "" + car.carRange : "--", car.far || "km"],
+                    [plane.tr("Average fuel · AVG FUEL", "行程平均油耗 · AVG FUEL"),
+                     car.carAvgFuel || "--", car.fuelUnit],
+                    [plane.tr("Fuel now · INSTANT", "实时瞬时油耗 · INSTANT"),
+                     car.carNowFuel || "--", car.fuelUnit],
+                    [plane.tr("Average speed · AVG SPEED", "行程平均车速 · AVG SPEED"),
+                     car.carAvgSpeed || "--", car.speedUnit]]
+            Rectangle {
+                width: (700 - 14) / 2; height: 92; radius: 24; color: theme.card
+                Column {
+                    x: 22; anchors.verticalCenter: parent.verticalCenter; spacing: 3
+                    Text { font.family: plane.fontFamily; text: modelData[0]
+                           color: theme.text2; font.pixelSize: 18 }
+                    Row {
+                        spacing: 8
+                        Text { font.family: plane.fontFamily; text: modelData[1]
+                               color: theme.text; font.pixelSize: 40; font.weight: Font.Light }
+                        Text { font.family: plane.fontFamily; y: 18; text: modelData[2]
+                               color: theme.text2; font.pixelSize: 19 }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- bottom strip: module credit + BETA marking ----
+    Text {
+        font.family: plane.fontFamily
+        x: 24; y: 758; width: parent.width - 48; horizontalAlignment: Text.AlignHCenter
+        text: plane.tr("Vehicle status module: SensusLink by PaiPai (GPL-3.0), adapted · BETA 0.4.45S · untested",
+                       "车况模块：沃尔沃智联 SensusLink（PaiPai，GPL-3.0）适配 · BETA 0.4.45S · 未测试")
+        color: theme.warn; font.pixelSize: 18; wrapMode: Text.WordWrap
     }
 }
