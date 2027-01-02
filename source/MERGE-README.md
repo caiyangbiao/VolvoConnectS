@@ -82,3 +82,79 @@ apps first; settings do not carry over (new app ID).
 Leaving full view keeps the session; returning to full view resumes the
 picture (resume_wanted in adapter.cpp) instead of a black screen with the
 dashboard hidden behind live==2.
+
+## Volvo Connect S 0.4.3S — 2027-01-01 (UNTESTED test prerelease)
+klusekP core updated 1.0.20-beta (2f72a7c) -> **1.0.21-beta (f1b470d, tag
+v1.0.21-beta)**: CarPlay theme follows the car day/night signal
+(Auto/Light/Dark, Settings > CarPlay, command 9, data\theme; night.h polled
+in the adapter beat, receiver primes + setNightMode/uiAppearanceUpdate),
+settings from the VolvoConnectS icon on the CarPlay screen
+(shared::OpenSettings: picture hides, session/music/DIM go on, shell opens
+Settings > CarPlay; back via dashboard CarPlay tile), upstream
+paint/animation transition code merged (no live tile in this shell, so
+hw::animate stays 0 — picture is Whole or hidden; inputTag/blockTouch/redraw
+wired). Shared area renamed VolvoConnectSF2Area31 (upstream Area30->31).
+Driver-display choices (cluster.h, since 1.0.19) now in Settings > CarPlay
+(command 19, data\map-view, next connection): content (map+directions / map
+only / directions), directions position (auto/left/right/top), resolution
+640x480/720x540/800x600, zoom -5..+5, arrival time, song under map.
+QML diff vs 0.4.1S: main.qml only (+ cjk.ttf extended with LXGW WenKai
+glyphs for the new Chinese strings, glyf outlines, existing glyphs
+unchanged; FONT-NOTICE.txt). Adapter black-tile fix (apply_place every
+20 ms), pinch on by default, dashboard/WEX/EN-中文/day-night/Android
+Auto/browser preserved. Version 5 / 0.4.3S, VBF letters MN, PackageID
+0x000000F2 unchanged. IHU 3.2 only in this package (upstream 1.0.21 also
+lists IHU 3.1 in its Homebrew entry; not claimed here). Homebrew repo
+unchanged, still offering 0.4.1S; 0.4.3S is release assets only.
+Build: `../../.venv/bin/python build.py usb MN`. NOT tested in a car.
+
+## Volvo Connect S 0.4.44S — 2027-01-01 (UNTESTED, local only, not published)
+Base: 0.5.1S-beta3 three-module tree (Lysview main/navigation interface
+only, CarPlay+ complete settings on klusekP 1.0.21-beta, SensusLink
+沃尔沃智联 car-status module GPL-3.0 PaiPai). Requested "SensusCarPlay
+1.0.31-beta" does not exist upstream as of 2027-01-01; latest is
+1.0.21-beta (f1b470d), already vendored, used here. Fixes ported from
+volvo-connect-s-0.4.3-fix (diff vs 0.4.3): night::begin() moved out of
+carplay_start() (pre-Qt; root cause of the 0.4.3S in-car spinner) into
+carplay_qt_up() called from view/main.cpp after QML load, startup log
+milestones ([view] carplay_start / done / QML loaded, [host] qt up /
+day/night asked) to data\view.log; view/unit.h declaration; cjk.ttf
+(0,3) Unicode cmap added (copy of (3,1), glyphs unchanged). Async
+Loader isolation from beta3 retained. Version code 10 / 0.4.44S, VBF
+letters MS, PackageID 0x000000F2 unchanged.
+Build: `../../.venv-beta3/bin/python build.py usb MS`. NOT tested in a car.
+
+## Volvo Connect S 0.4.44S Chengdu core — 2027-01-01 (UNTESTED, local only, not published)
+Route (a): Chengdu SensusCarPlay 1.0.31-beta receiver + Bluetooth binaries
+verbatim under their own names (src/chengdu/, sha256 in UPSTREAM.lock),
+driven by LysviewFull/klusek/adapter.cpp through SensusCarPlayArea30
+shared memory. Evidence: receiver/Bluetooth strings are klusekP 1.0.20-era
+(internal version "1.0.20-beta", Area30, home-icon = Home press, no theme/
+OpenSettings/compass-limit-scale/dim-off); all Chengdu extras
+(door/window banner, USB-first auto-wireless, skin, oldMusic, resize,
+DIM settings) live in its view host/QML, so the host extras were ported
+(banner already via SensusLink alarm; cable detection via the DiPO
+NoPhone field, checksum-verified; oldMusic via voice::old; skin not
+ported) and the Chengdu view host was not used (no Lysview/WEX/browser/
+Android services). Host paint/queue/decoder/cluster back to 1.0.20-era;
+shared Area layout identical to 0.4.1 except the area name. Gains/split
+kept (host-side voice mixing). Removed dead controls: CarPlay theme,
+settings-from-icon, DIM on/off, compass/limit/scale. Manifest sleeping
+line single-spaced to match the receiver's search (tabbed form never
+matched). Startup lessons kept: no Qt-library init before Qt
+(carplay_qt_up only logs), cjk.ttf (0,3) cmap, async Loader isolation,
+data\view.log milestones. Version code 11 / 0.4.44S, VBF letters MT,
+PackageID 0x000000F2 unchanged. Uninstall the Chengdu E9 app first
+(shared Area30/mutex names). Rescue file SensusCarPlay-off.
+Build: `../../.venv-beta3/bin/python build.py usb MT`. NOT tested in a car.
+
+## Volvo Connect S 0.4.45S — 2027-01-01 (UNTESTED, local only, not published)
+Copied from the in-car-working 0.4.44S Chengdu tree (that tree untouched).
+Host/QML only: first-plug auto-open watchdog + `[auto]` view.log milestones
+(adapter.cpp), lag perf (shell.cpp property cache, no touch logging,
+fullscreen beat skips; adapter place on change + 2/s; QML clock pause),
+anomaly overlay over CarPlay (Car.qml anomaly + main.qml overlay,
+diagnostics test in CarPlaySettings.qml), four-tab/four-corner spacing,
+IAQS recirculation text removed, tyre numeric placeholder (investigated:
+no real psi/kPa in QVICIFCarSignal, warning byte only). Version code 12,
+VBF letters MU. Artifacts sha256 vbf 3a6a58fd4f6f…, zip 2759b3613d2e….
