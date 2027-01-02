@@ -6,13 +6,13 @@
     {
       "id": "0x000000F2",
       "name": "Volvo Connect S",
-      "version": "0.4.48S",
-      "versionCode": 16,
-      "summary": "In-car verified on 2020 XC90 IHU 3.2 (2027-01-01). Lysview interface + Chengdu SensusCarPlay 1.0.31-beta core + SensusLink 沃尔沃智联 vehicle status. Anomaly overlay restyled over CarPlay, settings/half-screen 30s auto-return to CarPlay, homepage car follows model selection, touch calibration, wireless off by default, pinch, DIM. IHU 3.2.",
+      "version": "0.4.49S",
+      "versionCode": 18,
+      "summary": "In-car verified on 2020 XC90 IHU 3.2. Lysview interface + Chengdu SensusCarPlay 1.0.31-beta core + SensusLink 沃尔沃智联 vehicle status. CarPlay name/icon VolvoConnectS, settings entry inside CarPlay, half-screen warning/range/settings row, positional home warnings, XC90 front image, Songti Chinese font, anomaly overlay over CarPlay, touch calibration, wireless off by default, pinch, DIM. IHU 3.2.",
       "author": "Zephyre195, nis057489, klusekP, PaiPai (SensusLink car status), csco11094995/SensusPlay (Chengdu core), Volvo Connect S",
-      "url": "packages/0x000000F2-0.4.48S.zip",
-      "size": 3510736,
-      "sha256": "037ea6ab4da235d30cfcdfa7f32017806707ecf2ba173e0409149e15479e7ab5",
+      "url": "packages/0x000000F2-0.4.49S.zip",
+      "size": 3941324,
+      "sha256": "3919aa98560836dd5b1dc7c69d8e54977e991bebd4c9e771845eb9a303a6bb78",
       "ihu": [
         "3.2"
       ],
