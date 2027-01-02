@@ -286,6 +286,7 @@ static int apply_place()
     hw::where = hw::Rect{ tile_x + (tile_w - w) / 2, 1024 - tile_y - (tile_h - h) / 2 - h, w, h };
   } else hw::where = hw::Rect{ full_x, 1024 - full_y - full_h, full_w, full_h };
   hw::strip.put(place_full ? banner_h : 0);   /* paint() scissors the top strip out of the picture, QML banner shows there, picture undistorted */
+  hw::corner.put(video.show ? (314u<<16)|70u : 0);   /* 0.4.49S: bottom-right corner left to the QML Volvo Connect S Settings pill (fullscreen + live tile), picture undistorted */
   hw::tile.put(tile && video.show ? 1 : 0);
   hw::across.put(tile || (shared::area && shared::area->status.mainWidth == shared::Canvas && shared::area->across == shared::Canvas)
                      ? shared::Canvas : shared::MainWidth);
