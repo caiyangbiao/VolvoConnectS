@@ -198,7 +198,7 @@ Item {
                             [plane.tr("Driver display", "仪表地图"), plane.dim > 2, plane.dim > 2 ? plane.tr("Live", "实时") : plane.dim === 0 ? plane.tr("Off", "关闭") : plane.tr("Waiting", "等待中")],
                             [plane.tr("Two fingers", "双指缩放"), plane.pinch > 0, plane.pinch > 0 ? plane.tr("On", "开启") : plane.pinch === 0 ? plane.tr("Waiting", "等待中") : plane.tr("Off", "关闭")],
                             [plane.tr("Sound route", "声音通道"), plane.route > 0, plane.route > 0 ? plane.tr("CarPlay", "CarPlay") : plane.tr("Car", "车机")],
-                            [plane.tr("Kernel", "内核"), true, plane.blue === 1 ? "1.0.31-beta · " + plane.tr("wireless", "无线") : "1.0.31-beta"]]   // 0.4.49S: kernel as version number
+                            [plane.tr("Kernel", "内核"), true, plane.blue === 1 ? "0.4.49S · " + plane.tr("wireless", "无线") : "0.4.49S"]]   // 0.4.49S rebuild: kernel line is Yang's release version; upstream versions stay in the credits below
                     Rectangle {
                         width: (640 - 16) / 3; height: 60; radius: 18; color: theme.card
                         Rectangle { x: 14; y: 14; width: 10; height: 10; radius: 5
