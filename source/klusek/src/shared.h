@@ -22,6 +22,11 @@ static inline MainVideo mainVideo(unsigned place,unsigned confirmed) {
     if(place==Tile) return {confirmed==Whole || confirmed==Tile,confirmed==Tile};
     return {false,false};
 }
+// One request from the phone to the window: the dock asks for the whole screen.
+// (Chengdu 1.0.31-beta receiver, Area30 protocol: there is no OpenSettings
+// request and no theme word - the car's icon on the phone's screen presses
+// Home inside the receiver, as in klusekP 1.0.20.)
+enum : unsigned { Expand=1 };
 struct Area {
     enum : unsigned { MicSize=1u<<14 };
     unsigned queue[6]; unsigned char ring[projection::Queue::Capacity];      // as queue.h reads it
@@ -45,7 +50,7 @@ struct Area {
     // on: the app wants it without a cable. The rest is what the phone is told of the receiver; known: it is there
     struct { unsigned on,known,port; char id[40],mac[18]; unsigned char number[6]; } air;
     unsigned across;                                     // how much of the width of its picture the phone uses, 0: not said (session.h)
-    unsigned place,confirmed,expand;                     // expand: the phone asks the app for the whole screen
+    unsigned place,confirmed,viewRequest;
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
     unsigned borrowed;                                    // for which kind of sound the radio holds its own back (lent.h); to be given back
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
@@ -58,7 +63,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"VolvoConnectSF2Area30");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea30");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
