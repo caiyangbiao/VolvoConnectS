@@ -57,22 +57,19 @@ def program():
     view, web = os.path.join(HERE, "view"), os.path.join(HERE, "web")
     tc.imports("coredll", [os.path.join(SDK, "spec", "coredll.spec"), os.path.join(view, "coredll_more.spec")])
     flags = tc.cflags + ["-Wall", "-Wextra", "-Wframe-larger-than=3900", "-I" + os.path.join(HERE, "ihu", "libc"), "-ffile-prefix-map=%s=." % HERE, '-DAPP_VERSION="%s"' % CONF["VersionName"], '-DAPP_NAME="%s"' % CONF["ApplicationName"]]
-    # Volvo Connect S: klusekP/SensusCarPlay receiver behind view/adapter.cpp, in place of CarPlay Core
+    # Volvo Connect S: Chengdu SensusCarPlay receiver behind klusek/adapter.cpp, in place of CarPlay Core
     def core_objects():
         objdir = os.path.join(OUT, "obj-adapter"); shutil.rmtree(objdir, ignore_errors=True); os.makedirs(objdir)
         return compile_all(tc.cc, flags, [os.path.join(view, "util.c")], objdir) + compile_all(tc.cxx, flags + tc.cxxflags, [os.path.join(HERE, "klusek", "adapter.cpp")], objdir)
     def receiver_program():
-        # klusekP's receiver (klusek/src/receiver.cpp) with BearSSL, as in their build.py
-        br = os.path.join(HERE, "klusek", "third_party", "bearssl")
-        brflags = ["-I" + os.path.join(br, "inc"), "-I" + os.path.join(br, "src"), "-I" + os.path.join(HERE, "ihu", "libc"), "-w",
-                   "-DBR_USE_WIN32_RAND=0", "-DBR_USE_WIN32_TIME=0", "-DBR_USE_UNIX_TIME=0", "-DBR_USE_URANDOM=0",
-                   "-DBR_USE_GETENTROPY=0", "-DBR_LE_UNALIGNED=0", "-DBR_BE_UNALIGNED=0"]
-        sources = [f for d in ("int", "hash", "kdf", "mac", "codec", "symcipher", "ec", "rand")
-                   for f in sorted(glob.glob(os.path.join(br, "src", d, "*.c")))] + [os.path.join(HERE, "klusek", "src", "crypto.c")]
-        objdir = os.path.join(OUT, "obj-receiver"); shutil.rmtree(objdir, ignore_errors=True); os.makedirs(objdir)
-        objs = compile_all(tc.cc, [f for f in flags if not f.startswith("-W")] + brflags, sources, objdir)
-        objs += compile_all(tc.cxx, flags + tc.cxxflags, [os.path.join(HERE, "klusek", "src", "receiver.cpp")], objdir)
-        return tc.link("VolvoConnectSReceiver.exe", objs, ["coredll"])
+        # Chengdu SensusCarPlay 1.0.31-beta receiver + Bluetooth, shipped
+        # verbatim under their own names (chengdu/, GPL-3.0; see
+        # licenses/chengdu-NOTICE.txt). The adapter drives them through
+        # SensusCarPlayArea30 shared memory; they are not rebuilt here
+        # because the Chengdu fork source is unpublished.
+        chengdu = os.path.join(HERE, "chengdu")
+        return [os.path.join(chengdu, "SensusCarPlayReceiver.exe"),
+                os.path.join(chengdu, "SensusCarPlayBluetooth.exe")]
     exes = []
     if ONLY:
         tc.cxx_imports("qt", os.path.join(view, "qt.imports"))
@@ -91,7 +88,7 @@ def program():
         c = compile_all(tc.cc, flags, own + more, objdir)
         cxx = compile_all(tc.cxx, flags + tc.cxxflags, sorted(glob.glob(folder + "/*.cpp")), objdir)
         exes.append(tc.link(exe, c + cxx + (core_objects() if folder == view else []), ["coredll", libs]))
-    return exes + [auto_program(), receiver_program()]
+    return exes + [auto_program()] + receiver_program()
 
 
 # Auto.exe, from auto/: the lists and flags are those of Android Auto+'s build.py
@@ -194,7 +191,12 @@ def package():
     if not IHU30:
         for name in ("LICENSE", "LICENSE-host.txt", "LICENSE-sdk.txt", "NOTICE.txt"):
             shutil.copy(os.path.join(HERE, "klusek", name), os.path.join(PKG, "licenses", "klusek-" + (name if name.endswith(".txt") else name + ".txt")))
+        # GPL-3.0 text for the CarPlay+ module and PaiPai's SensusLink car-status module
+        shutil.copy(os.path.join(HERE, "klusek", "LICENSE"), os.path.join(PKG, "licenses", "GPL-3.0.txt"))
         shutil.copy(os.path.join(HERE, "klusek", "third_party", "bearssl", "LICENSE.txt"), os.path.join(PKG, "licenses", "bearssl-LICENSE.txt"))
+        # Chengdu SensusCarPlay 1.0.31-beta binaries (receiver + Bluetooth), verbatim
+        for name in ("LICENSE.txt", "LICENSE-host.txt", "LICENSE-sdk.txt", "LICENSE-bearssl.txt", "NOTICE.txt"):
+            shutil.copy(os.path.join(HERE, "chengdu", name), os.path.join(PKG, "licenses", "chengdu-" + name))
     if IHU30: shutil.copy(os.path.join(HERE, "auto", "third_party", "ffmpeg", "COPYING.LGPLv2.1"), os.path.join(PKG, "licenses", "ffmpeg.txt"))
     if not WHICH:
         shutil.copy(os.path.join(HERE, "auto", "LICENSE"), os.path.join(PKG, "licenses", "GPL-3.0 (Auto.exe).txt"))
