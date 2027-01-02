@@ -124,8 +124,43 @@ public:
   }
 
   QObject *root() { return reinterpret_cast<QObject *>(view->rootObject()); }
-  void set(const char *name, int v) { if (root()) root()->setProperty(name, QVariant(v)); }
-  void set_text(const char *name, const u16 *s) { if (root()) root()->setProperty(name, QVariant(QString::fromWCharArray(s, (int)ihu_wcslen((const wchar_t *)s)))); }
+  /* 0.4.45S perf: onBeat used to set ~50 QML properties five times a second
+   * whether they had changed or not; every setProperty re-runs the bindings
+   * behind it on the window thread, under the CarPlay picture. Cache the
+   * last value per name and only set what actually changed. */
+  struct Cached { const char *name; int v; };
+  Cached cached[80]; int cached_n = 0;
+  struct CachedText { const char *name; u16 s[280]; };
+  CachedText cached_text[8]; int cached_text_n = 0;
+  void set(const char *name, int v)
+  {
+    for (int i = 0; i < cached_n; i++) if (same(cached[i].name, name)) {
+      if (cached[i].v == v) return;
+      cached[i].v = v;
+      if (root()) root()->setProperty(name, QVariant(v));
+      return;
+    }
+    if (cached_n < 80) { cached[cached_n].name = name; cached[cached_n].v = v; cached_n++; }
+    if (root()) root()->setProperty(name, QVariant(v));
+  }
+  void set_text(const char *name, const u16 *s)
+  {
+    for (int i = 0; i < cached_text_n; i++) if (same(cached_text[i].name, name)) {
+      int k = 0; while (k < 279 && cached_text[i].s[k] && cached_text[i].s[k] == s[k]) k++;
+      if (cached_text[i].s[k] == s[k]) return;              /* unchanged */
+      for (k = 0; k < 279 && s[k]; k++) cached_text[i].s[k] = s[k];
+      cached_text[i].s[k] = 0;
+      if (root()) root()->setProperty(name, QVariant(QString::fromWCharArray(s, (int)ihu_wcslen((const wchar_t *)s))));
+      return;
+    }
+    if (cached_text_n < 8) {
+      CachedText &c = cached_text[cached_text_n++];
+      c.name = name;
+      int k = 0; for (; k < 279 && s[k]; k++) c.s[k] = s[k];
+      c.s[k] = 0;
+    }
+    if (root()) root()->setProperty(name, QVariant(QString::fromWCharArray(s, (int)ihu_wcslen((const wchar_t *)s))));
+  }
   void set_ascii(const char *name, const char *s)
   {
     u16 w[280];
@@ -196,7 +231,9 @@ public:
   {
     if (!a || !a[1] || !a[2]) return;
     int what = *(int *)a[1], v = *(int *)a[2];
-    if (what < WEB_CHAR || (what >= 20 && what < 60 && what != 40)) LOG("[view] button %d, %d", what, v);      /* not what is typed */
+    /* not what is typed, and not fingers (3: every touch move was a log line
+     * and a file write under the CarPlay picture, 0.4.45S) nor choice letters */
+    if ((what < WEB_CHAR && what != 3) || what == 19 || (what >= 20 && what < 60 && what != 40 && what != 45)) LOG("[view] button %d, %d", what, v);
     if (what == 1) carplay_resize_to(v);
     else if (what == 4) dim_map(v);                      /* the iPhone's map on the driver display: 60, 30 or 0 pictures a second */
     else if (what == 5) dim_way(v);
@@ -204,6 +241,18 @@ public:
     else if (what == 2) carplay_show(v);
     else if (what == 3) carplay_touch((unsigned)v);   /* Volvo Connect S: a finger with its place */
     else if (what == 7) carplay_stop();              /* Volvo Connect S: end the receiver */
+    else if (what == 19) dim_setting(v >> 4, v & 15);   /* Volvo Connect S: driver-display choice (cluster.h) */
+    else if (what == 21) carplay_save_logs();
+    else if (what == 23) carplay_autostart_set(v);
+    else if (what == 24) carplay_auto_open_set(v);
+    else if (what == 25) carplay_tile_set(v);
+    else if (what == 26) carplay_audio_set(v >> 5, v & 31);
+    else if (what == 27) carplay_wireless(v);
+    else if (what == 28) carplay_clear_data();
+    else if (what == 29) carplay_copy_libraries();
+    else if (what == 38) carplay_auto_wireless_set(v); /* Chengdu: USB first, auto wireless */
+    else if (what == 39) carplay_old_music_set(v);     /* Chengdu: old music output */
+    else if (what == 46) carplay_touch_cal_set(v);     /* touch calibration y offset */
     else if (what == 8) { car_normal(); beats = 0; }
     else if (what == 20 && v >= 0 && v <= 2) look_set(v);
     else if (what == 22 && v >= 0) accent_set(v);
@@ -276,8 +325,8 @@ public:
   void show()
   {
     bool full = last.layoutState == 4;
-    carplay_place(full ? PLACE_FULL : PLACE_NONE, last.x, last.y, last.width, last.height);
-    shown = full && carplay_live == LIVE_YES ? carplay_w * 4096 + carplay_h : 0;
+    carplay_place(full ? PLACE_FULL : last.layoutState == 3 ? PLACE_TILE : PLACE_NONE, last.x, last.layoutState == 3 && last.secondaryY > last.y && last.secondaryY < last.y + last.height - 100 ? last.secondaryY : last.y, last.width, last.layoutState == 3 && last.secondaryY > last.y && last.secondaryY < last.y + last.height - 100 ? last.y + last.height - last.secondaryY : last.height);
+    shown = (full || last.layoutState == 3) && carplay_live == LIVE_YES && !carplay_settings ? carplay_w * 4096 + carplay_h : 0;
     bool web = full && !shown && web_open && web_state >= WEB_LOADING;
     bool android = android_picture();
     web_shown = web; android_shown = android;
@@ -312,30 +361,50 @@ private:
    * stand. The phone's pictures do not wait for this: see onPicture */
   void onBeat()
   {
-    if (shown != (last.layoutState == 4 && carplay_live == LIVE_YES ? carplay_w * 4096 + carplay_h : 0)) show();
+    if (shown != ((last.layoutState == 4 || last.layoutState == 3) && carplay_live == LIVE_YES && !carplay_settings ? carplay_w * 4096 + carplay_h : 0)) show();
     if (!video_came) onPicture();                      /* only where its signal could not be connected */
-    web_beat();
-    online_beat(!web_open);
-    if (web_shown != (web_open && last.layoutState == 4 && !shown && web_state >= WEB_LOADING)) show();
-    if (web_shown && allowed && web_seen != web_picture()) { web_seen = web_picture(); view->quickWindow()->update(); }
-    if (android_shown != android_picture()) show();
+    if (!shown) {                                      /* 0.4.45S: under CarPlay fullscreen the browser, the online
+                                                          fetch and Android Auto are not looked at a hundred times a
+                                                          second; they resume the moment the picture leaves */
+      web_beat();
+      online_beat(!web_open);
+      if (web_shown != (web_open && last.layoutState == 4 && !shown && web_state >= WEB_LOADING)) show();
+      if (web_shown && allowed && web_seen != web_picture()) { web_seen = web_picture(); view->quickWindow()->update(); }
+      if (android_shown != android_picture()) show();
+    }
     if (opened && allowed && !changing && GetTickCount() - opened >= OPEN_MS) onFull();
     if (beats++ % 20) return;
     comeBack();
-    set("webState", web_state); set("webProgress", web_progress()); set("webTyping", web_typing());
-    const u16 *url = 0, *title = 0;
-    unsigned text = web_text(&url, &title);
-    if (text != web_words && url) { web_words = text; set_text("webUrl", url); set_text("webTitle", title); }
+    if (!shown) {
+      set("webState", web_state); set("webProgress", web_progress()); set("webTyping", web_typing());
+      const u16 *url = 0, *title = 0;
+      unsigned text = web_text(&url, &title);
+      if (text != web_words && url) { web_words = text; set_text("webUrl", url); set_text("webTitle", title); }
+    }
     set("car", carplay_link); set("size", carplay_size); set("live", carplay_live);
     set("dim", dim_state); set("dimRate", dim_rate); set("dimChip", dim_chip); set("route", carplay_route); set("lent", carplay_lent); set("pinch", pinch_state);
+    set("carplaySettings", carplay_settings); set("autoWireless", auto_wireless); set("oldMusic", old_music); set("touchDy", touch_dy);
+    set("dimView", dim_view); set("dimSide", dim_side); set("dimSize", dim_size); set("dimZoom", dim_zoom); set("dimEta", dim_eta); set("dimSong", dim_song);
+    set("autoStart", carplay_autostart); set("autoFailed", autostart_failed); set("autoOpen", auto_open); set("tileVideo", tile_video);
+    set("mediaGain", media_gain); set("navGain", nav_gain); set("splitAudio", split_audio);
+    set("logsSaved", logs_saved); set("wiped", wiped_state);
+    set("blue", blue_state); set("blueStep", blue_step); set("blueError", blue_error); set("hotspot", blue_hotspot); set("knocks", blue_knocks);
+    set("libraries", lib_state); set("libDone", lib_done); set("libCount", lib_count);
+    set("expandAsked", expand_asked); set("tileShowing", tile_showing);
+    set("picX", carplay_x); set("picY", carplay_y); set("picW", carplay_w); set("picH", carplay_h);
     set("look", look_state); set("accent", accent_state); set("picture", own_picture);
-    if (beats % 100 == 1) { car_beat(); set_ascii("carSays", car_says); place_beat(); set_ascii("at", online_at); }
+    if (beats % 100 == 1) {                            /* once a second: the car, for the anomaly overlay too */
+      car_beat(); set_ascii("carSays", car_says);
+      if (!shown) { place_beat(); set_ascii("at", online_at); }
+    }
     set("granted", online_granted);
-    android_beat();
-    android_look(&android);
-    set("android", android_state); set("androidStage", android.stage); set("androidPicture", android.projecting); set("androidBad", android.video_bad);
-    set("androidFps", android.fps); set("androidSize", android.size);
-    set_ascii("androidHead", android.head); set_ascii("androidDetail", android.detail); set_ascii("androidName", android.phone);
+    if (!shown) {                                      /* Android Auto resumes after CarPlay */
+      android_beat();
+      android_look(&android);
+      set("android", android_state); set("androidStage", android.stage); set("androidPicture", android.projecting); set("androidBad", android.video_bad);
+      set("androidFps", android.fps); set("androidSize", android.size);
+      set_ascii("androidHead", android.head); set_ascii("androidDetail", android.detail); set_ascii("androidName", android.phone);
+    }
   }
 
   bool android_picture() const { return last.layoutState == 4 && !shown && android_page && android.projecting && !android.video_bad && android_pictures(); }
