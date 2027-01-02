@@ -19,12 +19,16 @@ radio's own DiPO.exe). Originals and hashes are in UPSTREAM.lock.
    rescue file, log lines) are deliberately untouched.
 2. OEM icon (receiver file offset 0x4cf40, 4897 bytes): the embedded
    120x120 PNG (klusekP CarIcon, blue arrow) replaced by the Volvo
-   Connect S icon (art/icon.png, resized 120x120, 256-colour quantized,
+   Connect S app icon with the SAME framing as the app tile icon
+   (build.py icon(): art/icon.png at 96% of the canvas, centred -- here
+   115x115 on a transparent 120x120 canvas, 256-colour quantized,
    padded with a PNG tEXt chunk to exactly 4897 bytes so the compiled-in
-   size field stays correct).
+   size field stays correct). Rebuild code 18/NA re-embedded it at that
+   framing so the CarPlay icon corresponds to the app icon; the session
+   name stays VolvoConnectS (13 chars; the spaced name does not fit).
 
 Patched hashes (0.4.49S):
-  SensusCarPlayReceiver.exe  409600  sha256 61fa21bab9ef110f3dfa1e59dd7a360ac37e6d3f05e3753e1aafbe1c50518cbf
+  SensusCarPlayReceiver.exe  409600  sha256 6abb1e434150ebe01649fb08ee10bb6d07e704400b5faead1f75a2c8c86f0386
   SensusCarPlayBluetooth.exe  49152  sha256 ad0137e4c52f59a7be84b667e5341ef2e010a7623acf974aada59b556d5d175f
 Verbatim upstream hashes are recorded in UPSTREAM.lock.
 
