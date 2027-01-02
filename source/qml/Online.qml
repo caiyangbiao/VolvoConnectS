@@ -55,7 +55,7 @@ Item {
         kept = s
     }
     property var stateCodes: ({ Alabama:"AL", Alaska:"AK", Arizona:"AZ", Arkansas:"AR", California:"CA", Colorado:"CO", Connecticut:"CT", Delaware:"DE", "District of Columbia":"DC", Florida:"FL", Georgia:"GA", Hawaii:"HI", Idaho:"ID", Illinois:"IL", Indiana:"IN", Iowa:"IA", Kansas:"KS", Kentucky:"KY", Louisiana:"LA", Maine:"ME", Maryland:"MD", Massachusetts:"MA", Michigan:"MI", Minnesota:"MN", Mississippi:"MS", Missouri:"MO", Montana:"MT", Nebraska:"NE", Nevada:"NV", "New Hampshire":"NH", "New Jersey":"NJ", "New Mexico":"NM", "New York":"NY", "North Carolina":"NC", "North Dakota":"ND", Ohio:"OH", Oklahoma:"OK", Oregon:"OR", Pennsylvania:"PA", "Rhode Island":"RI", "South Carolina":"SC", "South Dakota":"SD", Tennessee:"TN", Texas:"TX", Utah:"UT", Vermont:"VT", Virginia:"VA", Washington:"WA", "West Virginia":"WV", Wisconsin:"WI", Wyoming:"WY" })
-    property string state: !placed ? "" : /, ([A-Z][A-Z])$/.test(part[4]) ? part[4].slice(-2) : stateCodes[part[4].split(", ").pop()] || ""
+    property string stateCode: !placed ? "" : /, ([A-Z][A-Z])$/.test(part[4]) ? part[4].slice(-2) : stateCodes[part[4].split(", ").pop()] || ""
     function choose(town) { keep(town.latitude, town.longitude, fuel, -1, town.name + ", " + town.admin1); weather = null; failed = 0; stations = []; avg = 0; pricesOf = 0; learn(); soon.restart() }
     property var fuels: ["REG", "PLUS", "PREM", "DSL"]
     property var fuelNames: ({ REG: plane.tr("Regular", "普通"), PLUS: plane.tr("Midgrade", "中级"), PREM: plane.tr("Premium", "高级"), DSL: plane.tr("Diesel", "柴油") })
@@ -196,7 +196,7 @@ Item {
             if (o && o.results) stations = o.results.map(function(r) { return [r.brand || r.name, r.address || "", Number(r.distance_mi) || 0, 0] })
                 .filter(function(r) { return r[2] <= radius + 0.05 }).sort(function(a, b) { return a[2] - b[2] }).slice(0, 6)
         })
-        if (state) { loading++; fetch(4, "/api/v1/states/" + state + ".json", function(o) {
+        if (stateCode) { loading++; fetch(4, "/api/v1/states/" + stateCode + ".json", function(o) {
             loading--; heard++
             var d = o && o.data
             avg = d ? Number(grade === "DSL" ? d.diesel_usd_gal : d.gasoline_regular_usd_gal) || 0 : 0
