@@ -4,7 +4,7 @@ namespace hw {
 // Called only by the direct afterRendering connection. Repaint the last
 // texture even between decoder callbacks since Qt clears its framebuffer.
 static Rect where;                                       // of the picture, from the lower left corner
-static Counter broken,tile,across,strip;                 // strip: px at the top of the picture left to the QML anomaly banner (scissored out)                       // across: how much of the width is shown (shared.h)
+static Counter broken,tile,across,strip,corner;          // strip: px at the top of the picture left to the QML anomaly banner (scissored out); corner: bottom-right w<<16|h left to the QML Volvo Connect S Settings pill (0.4.49S)                       // across: how much of the width is shown (shared.h)
 static U paint(bool show) {
     static U program, packedProgram, tex[2], width, height;
     bool playing=motion.active.get() && motion.takes.get() && !broken.get();
@@ -121,11 +121,21 @@ static U paint(bool show) {
     // The phone rounds its corners itself, 44 lines of a picture 748 wide. A little less, for the case that it does not do it in one of the layouts
     const float radius=small ? 33.f : 40.f;
     const float bend[]={both ? where.w/2/radius : 0.f,both ? where.h/2/radius : 0.f,1/radius};
-    auto draw=[&]() {   // the quad, minus the anomaly banner strip at the top
+    auto draw=[&]() {   // the quad, minus the anomaly banner strip at the top and the settings-pill corner at the bottom right
         int cut=(int)strip.get(); if(cut<0) cut=0; if(cut>where.h-120) cut=where.h-120;
-        if(cut>0) { Enable(0xC11); Scissor(where.x,where.y,where.w,where.h-cut); }
-        Viewport(where.x,where.y,where.w,where.h); DrawArrays(5,0,4);
-        if(cut>0) Disable(0xC11);
+        int cw=(int)(corner.get()>>16),ch=(int)(corner.get()&0xffff);
+        if(cw<0) cw=0; if(cw>where.w-120) cw=where.w-120;
+        if(ch<0) ch=0; if(ch>where.h-cut-120) ch=where.h-cut-120;
+        Viewport(where.x,where.y,where.w,where.h);
+        if(cut>0||cw>0) Enable(0xC11);
+        if(cw>0&&ch>0) {   // two scissor rects: above the pill band, then the band left of the pill
+            Scissor(where.x,where.y+ch,where.w,where.h-cut-ch); DrawArrays(5,0,4);
+            Scissor(where.x,where.y,where.w-cw,ch); DrawArrays(5,0,4);
+        } else {
+            if(cut>0) Scissor(where.x,where.y,where.w,where.h-cut);
+            DrawArrays(5,0,4);
+        }
+        if(cut>0||cw>0) Disable(0xC11);
     };
     auto direct=[&]() -> bool {
         const auto &f=motion.frame;
