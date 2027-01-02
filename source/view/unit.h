@@ -30,6 +30,28 @@ void carplay_resize_to(int on);                        /* the receiver is always
 void carplay_touch(unsigned v);                        /* one finger, klusekP encoding: x | y<<10 | down<<20 | id<<23 */
 void carplay_key(int key, int down);                   /* the car's media buttons: 3 play, 4 next, 5 previous */
 void carplay_stop(void);                               /* end the receiver (command 7) */
+void carplay_qt_up(void);                              /* once Qt/QML are up (startup milestone; no Qt-library init before Qt) */
+extern volatile int carplay_settings;                  /* kept for the shell; the Chengdu core never asks for settings from the CarPlay screen */
+extern volatile int dim_view, dim_side, dim_size, dim_zoom, dim_eta, dim_song;   /* driver-display choices (klusek/src/cluster.h) */
+extern volatile int auto_wireless, old_music;          /* USB-first auto-wireless (off unless explicitly turned on), old music */
+extern volatile int touch_dy;                           /* touch calibration y offset, px */
+void dim_setting(int what, int value);                 /* command 19, value = what * 16 + choice; counts from the next connection */
+/* CarPlay+ functions (0.5.1S, klusek/adapter.cpp) */
+extern volatile int carplay_autostart, autostart_failed, auto_open, tile_video;
+extern volatile int media_gain, nav_gain, split_audio;
+extern volatile int logs_saved, wiped_state, blue_state, blue_step, blue_error, blue_hotspot, blue_knocks;
+extern volatile int lib_state, lib_done, lib_count, expand_asked, tile_showing;
+void carplay_autostart_set(int on);                    /* command 23: start with the car (klusek/src/boot.h) */
+void carplay_auto_open_set(int on);                    /* command 24: open CarPlay when the iPhone connects */
+void carplay_tile_set(int on);                         /* command 25: live picture in the home-screen tile */
+void carplay_audio_set(int what, int value);           /* command 26, value = what * 32 + step: 0 media, 1 nav, 2 split */
+void carplay_wireless(int on);                         /* command 27: wireless CarPlay test */
+void carplay_save_logs(void);                          /* command 21: report to a USB stick */
+void carplay_clear_data(void);                         /* command 28 */
+void carplay_copy_libraries(void);                     /* command 29: communication programs to USB */
+void carplay_auto_wireless_set(int on);                /* command 38: USB first, wireless if no phone on the cable */
+void carplay_old_music_set(int on);                    /* command 39: music the old way (data\music-old) */
+void carplay_touch_cal_set(int dy);                     /* command 46: touch calibration y offset, -240..240 px */
 
 /* ---- marks.c ---- */
 extern volatile int look_state;                        /* 0: light or dark as the car has it, 1: light, 2: dark */
