@@ -10,3 +10,7 @@ Existing glyphs are unchanged.
 0.4.44S: added a (0,3) Unicode cmap subtable (copy of the (3,1) mapping,
 as in the 0.4.3S-fix font) so Qt on the IHU finds the glyphs; no glyph
 outlines changed.
+0.4.49S: cjk.ttf replaced by a subset of Noto Serif SC Medium (Songti-style
+serif, SIL Open Font License 1.1, google/fonts ofl/notoserifsc), TrueType
+glyf outlines, (0,3)+(3,1) Unicode cmap, covering every UI string character
+(547 chars incl. ASCII). Unified Songti for Chinese UI text.
