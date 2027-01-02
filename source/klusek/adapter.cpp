@@ -1,4 +1,4 @@
-/* adapter.cpp - Volvo Connect S 0.4.45S (Chengdu core): the Lysview shell
+/* adapter.cpp - Volvo Connect S 0.4.46S (Chengdu core): the Lysview shell
  * (qml/, view/shell.cpp) with the CarPlay core swapped to the Chengdu
  * SensusCarPlay 1.0.31-beta binaries (csco11094995/sensuscarplay-chengdu-
  * homebrew, author SensusPlay; GPL-3.0, klusekP lineage after LIVI).
@@ -66,7 +66,8 @@ volatile int carplay_plane;
 volatile int pinch_state = PINCH_WAITS;
 volatile int dim_state = DIM_WAITS, dim_rate = 60, dim_chip;
 volatile int carplay_route;
-volatile int carplay_settings;                          /* picture hidden for the settings (icon on the CarPlay screen) */
+volatile int carplay_settings;                          /* picture hidden for the settings (small-window button, command 47) */
+volatile int banner_h;                                  /* px at the top of full view left to the QML anomaly banner (command 48): the picture is drawn OVER the QML page (screen_draw afterRendering), so a QML overlay alone is covered by CarPlay - the picture must give the strip up */
 volatile int dim_view, dim_side, dim_size, dim_zoom = 5, dim_eta = 1, dim_song;
 volatile int auto_wireless = 0, old_music;              /* USB-first auto-wireless: OFF unless the owner turned it on here (0.4.45S fix: wireless can leave CarPlay with no picture, so it is never the default); old music output */
 volatile int touch_dy;                                  /* touch calibration, pixels added to a full-view finger's y (0 = as drawn) */
@@ -104,6 +105,44 @@ static int plug_restarts;
 static DWORD restart_at;                                /* when a watchdog restart may start the receiver again */
 static int restart_air;
 static int session_logged;
+/* 0.4.46S replug-fullscreen fix. Root cause of "sound but no auto-fullscreen
+ * after several plug/unplug cycles": auto-open was a single-shot edge gated
+ * on !wanted and on the app being in NEITHER full view NOR its tile
+ * (expand_asked++ only when !place_full && !place_tile). After an unplug the
+ * car/user leaves the app in its tile (place_tile=1) and wanted often stays 1
+ * (the tile-video branch of carplay_show(0) keeps it; nothing cleared it on
+ * disconnect), so on replug the session came back with sound, carplay_live
+ * went LIVE_YES, but no fullscreen was ever asked for again - only tapping
+ * the car's CarPlay icon / reopening the app (the shell's tile-opened timer)
+ * recovered it. A quick replug could also be missed entirely when the
+ * receiver kept seen.now up across the unplug, so there was no new edge.
+ * Now: every new session (seen.now edge, cable replug edge, receiver
+ * wantFull, phone Expand request) arms a bounded fullscreen-ask budget
+ * (8 asks, 2 s apart, as upstream klusekP full.h) that runs while the
+ * session is live and the app is not in full view - tile included. A
+ * deliberate leave after a stable picture pauses it for that session only;
+ * the next plug/session re-arms. Sound-without-picture is logged and, in
+ * full view, the view area is renegotiated once per session. */
+static int session_on;                                  /* seen.now level last beat */
+static unsigned session_gen;                            /* goes up per session/plug */
+static DWORD session_since;
+static int expand_left;                                 /* fullscreen asks left for this session */
+static DWORD expand_next;
+static unsigned expand_armed_gen;
+static unsigned dismissed_gen;                          /* user left fullscreen on purpose this session */
+static DWORD picture_since;                             /* picture showing in full view since */
+static unsigned want_full_seen;
+static int want_full_init;
+static DWORD no_picture_since;
+static unsigned place_kicked_gen;
+static void arm_expand(const char *why, DWORD now)
+{
+  expand_left = 8;
+  expand_next = now;
+  expand_armed_gen = session_gen;
+  LOG("[auto] session %u: fullscreen will be asked (%s, full %d, tile %d, wanted %d, auto-open %d)",
+      session_gen, why, place_full, place_tile, wanted, auto_open);
+}
 
 /* ---- the log, and the small things the core used to provide (view/unit.h) ---- */
 void log_line(int level, const char *f, ...)
@@ -245,7 +284,8 @@ static int apply_place()
     const int high = (w * (int)shared::TileHeight + (int)shared::Canvas / 2) / (int)shared::Canvas;
     if (high <= h) h = high; else w = (h * (int)shared::Canvas + (int)shared::TileHeight / 2) / (int)shared::TileHeight;
     hw::where = hw::Rect{ tile_x + (tile_w - w) / 2, 1024 - tile_y - (tile_h - h) / 2 - h, w, h };
-  } else hw::where = hw::Rect{ full_x, 1024 - full_y - full_h, full_w, full_h };  /* upstream position(): the picture fills the place the HMI gave, as the touch area does */
+  } else hw::where = hw::Rect{ full_x, 1024 - full_y - full_h, full_w, full_h };
+  hw::strip.put(place_full ? banner_h : 0);   /* paint() scissors the top strip out of the picture, QML banner shows there, picture undistorted */
   hw::tile.put(tile && video.show ? 1 : 0);
   hw::across.put(tile || (shared::area && shared::area->status.mainWidth == shared::Canvas && shared::area->across == shared::Canvas)
                      ? shared::Canvas : shared::MainWidth);
@@ -381,6 +421,7 @@ void carplay_stop(void)
   carplay_live = LIVE_NO;
   carplay_link = LINK_READY;
   plug_restarts = 0; cable_since = 0; restart_at = 0; session_logged = 0;
+  expand_left = 0; dismissed_gen = 0; session_on = 0; no_picture_since = 0;
   apply_place();
   LOG("[auto] receiver stopped by hand: watchdog off");
 }
@@ -388,14 +429,28 @@ void carplay_show(int on)
 {
   if (on) {
     wanted = 1; resume_wanted = 0; carplay_settings = 0; plug_restarts = 0; restart_at = 0;
+    dismissed_gen = 0;
+    if (session_on && !place_full) arm_expand("asked for by hand", GetTickCount());
     LOG("[auto] CarPlay asked for (running %d, auto-open %d, cable %d)", running, auto_open, cable_state);
     /* Chengdu: wired first; no phone on the cable -> the wireless way */
     int air = 0;
     if (auto_wireless && running != 1 && cable_phone() == 0) { air = 1; LOG("[host] no phone on the cable: the wireless way is taken"); }
     start_receiver(air);
   }
-  else if (tile_video && running == 1) { /* live tile: the picture moves to the home-screen tile */ }
-  else { if (wanted && running == 1) resume_wanted = 1; wanted = 0; }  /* hidden, not ended: music and the DIM map go on */
+  else {
+    /* Leaving full view shortly after the phone came is usually the car
+     * demoting the app to its tile (upstream full.h "Fresh"), not the user:
+     * only a leave after a stable picture counts as deliberate, and it
+     * pauses auto-fullscreen for this session only, never the next plug. */
+    const DWORD now = GetTickCount();
+    if (session_on && session_since && now - session_since > 12000
+        && picture_since && now - picture_since > 4000) {
+      dismissed_gen = session_gen; expand_left = 0;
+      LOG("[auto] session %u: fullscreen left on purpose, auto-fullscreen paused until the next plug", session_gen);
+    }
+    if (tile_video && running == 1) { /* live tile: the picture moves to the home-screen tile */ }
+    else { if (wanted && running == 1) resume_wanted = 1; wanted = 0; }  /* hidden, not ended: music and the DIM map go on */
+  }
   apply_place();
 }
 void carplay_end(void) { if (running == 1 && shared::area) shared::area->stop = 1; }
@@ -432,6 +487,17 @@ static void touch_cal_load()
     if (ReadFile(h, &b, 2, &n, 0) && n == 2 && b >= -240 && b <= 240) touch_dy = b;
     CloseHandle(h);
   }
+}
+void carplay_settings_set(int on)
+{
+  carplay_settings = on ? 1 : 0;
+  if (on) expand_left = 0;                              /* do not ask for fullscreen over the settings */
+  LOG("[host] settings %s: picture %s, session kept", on ? "open" : "closed", on ? "hidden" : "back");
+}
+void carplay_banner_set(int h)
+{
+  int v = h < 0 ? 0 : h > 180 ? 180 : h;
+  if (v != banner_h) { banner_h = v; LOG("[host] anomaly banner strip %d px", v); }
 }
 void carplay_touch_cal_set(int dy)
 {
@@ -590,8 +656,15 @@ static DWORD beat(void *)
     const unsigned request = __atomic_exchange_n(&shared::area->viewRequest, 0u, __ATOMIC_ACQ_REL);
     if (request == shared::Expand && running == 1) {
       expand_asked++;
-      LOG("[host] the phone asks for the whole screen (live tile)");
+      LOG("[auto] session %u: the phone asks for the whole screen (live tile)", session_gen);
+      if (session_on && !place_full && dismissed_gen != session_gen) arm_expand("phone Expand request", GetTickCount());
     } else if (request) LOG("[host] view request %u ignored", request);
+    if (!want_full_init) { want_full_init = 1; want_full_seen = shared::area->wantFull; }
+    else if (shared::area->wantFull != want_full_seen) {
+      want_full_seen = shared::area->wantFull;
+      LOG("[auto] session %u: the receiver asks for the whole screen (wantFull %u)", session_gen, want_full_seen);
+      if (running == 1 && seen.now) { wanted = 1; resume_wanted = 0; arm_expand("receiver wantFull", GetTickCount()); }
+    }
     shared::area->window = GetTickCount() | 1;
     shared::area->seen = wanted;
     const check::Status s = shared::area->status;
@@ -633,10 +706,90 @@ static DWORD beat(void *)
       carplay_autostart = how == 1; autostart_failed = how == 2 ? 2 : 0;
       if (how == 1 && running != 1) { LOG("[host] start with the car: listening for the phone"); start_receiver(); }
     }
-    if ((auto_open || carplay_autostart) && running == 1 && seen.now && !wanted && !carplay_settings) {
-      wanted = 1; resume_wanted = 0;
-      if (!place_full && !place_tile) expand_asked++;
-      LOG("[auto] iPhone connected: CarPlay opens by itself (first plug, restarts %d)", plug_restarts);
+    /* 0.4.46S session/fullscreen state machine (see the state above):
+     * edge-armed, level-retried, tile included, stale wanted/place flags
+     * can no longer swallow the fullscreen ask. */
+    {
+      const int session = running == 1 && seen.now ? 1 : 0;
+      if (session && !session_on) {
+        session_gen++; session_since = now; session_logged = 0;
+        no_picture_since = 0; plug_restarts = 0; cable_since = 0;
+        LOG("[session] %u live (main %d, map %d, full %d, tile %d, wanted %d, auto-open %d, autostart %d, cable %d)",
+            session_gen, seen.main, seen.map, place_full, place_tile, wanted, auto_open, carplay_autostart, cable_state);
+        if ((auto_open || carplay_autostart) && !carplay_settings) {
+          wanted = 1; resume_wanted = 0;
+          LOG("[auto] iPhone connected: CarPlay opens by itself (session %u)", session_gen);
+          if (!place_full) arm_expand("new session", now);
+          else expand_armed_gen = session_gen;
+        }
+      } else if (!session && session_on) {
+        LOG("[session] %u ended after %u ms (full %d, tile %d, wanted %d): fullscreen flags reset for the next plug",
+            session_gen, now - session_since, place_full, place_tile, wanted);
+        expand_left = 0; session_logged = 0; no_picture_since = 0; picture_since = 0;
+        if (!place_full) resume_wanted = 0;             /* no stale resume into a later session */
+      }
+      session_on = session;
+      if (watching.get() && place_full) { if (!picture_since) picture_since = now; }
+      else picture_since = 0;
+      /* missed edge (app/receiver started with the session already up, or
+       * seen.now never dropped): a live session that was never armed for
+       * fullscreen, is not in full view and was not dismissed gets armed */
+      if (session && (auto_open || carplay_autostart) && !place_full && !carplay_settings
+          && dismissed_gen != session_gen && expand_left <= 0 && expand_armed_gen != session_gen) {
+        wanted = 1; resume_wanted = 0;
+        arm_expand("live session never armed (missed connect edge)", now);
+      }
+      if (place_full && expand_left > 0) {
+        LOG("[auto] session %u: fullscreen reached, %d asks unused", session_gen, expand_left);
+        expand_left = 0;
+      }
+      if (expand_left > 0 && session && !place_full && !carplay_settings
+          && dismissed_gen != session_gen && (int)(now - expand_next) >= 0) {
+        expand_left--; expand_next = now + 2000; expand_asked++;
+        LOG("[auto] session %u: asking fullscreen (%d asks left, tile %d, wanted %d, main %d)",
+            session_gen, expand_left, place_tile, wanted, seen.main);
+        if (!expand_left)
+          LOG("[auto] session %u: fullscreen asks exhausted; a replug or new session re-arms", session_gen);
+      }
+      /* sound without picture: the replug symptom. Log it, keep asking for
+       * fullscreen above, and in full view renegotiate the view area once
+       * per session (place Hidden for a beat; apply_place rewrites Whole
+       * within 500 ms) in case confirmed/place went stale across plugs. */
+      const int sounding = shared::area && (shared::area->sound[0].on || shared::area->sound[1].on);
+      if (session && sounding && !watching.get()) {
+        if (!no_picture_since) {
+          no_picture_since = now;
+          LOG("[session] %u: sound without picture (main %d, full %d, tile %d, wanted %d, confirmed %u)",
+              session_gen, seen.main, place_full, place_tile, wanted,
+              __atomic_load_n(&shared::area->confirmed, __ATOMIC_ACQUIRE));
+        } else if (place_full && wanted && now - no_picture_since >= 6000
+                   && place_kicked_gen != session_gen) {
+          place_kicked_gen = session_gen;
+          __atomic_store_n(&shared::area->place, shared::Hidden, __ATOMIC_RELEASE);
+          LOG("[session] %u: still no picture in full view after 6 s, view area renegotiated once (main %d, confirmed %u)",
+              session_gen, seen.main, __atomic_load_n(&shared::area->confirmed, __ATOMIC_ACQUIRE));
+        }
+      } else no_picture_since = 0;
+      /* quick replug the receiver rode through (seen.now never dropped):
+       * watch the cable while a live session is not in full view, so the
+       * replug is a fresh session for fullscreen purposes. Bounded to
+       * that state; the 2 s cable read already runs in the watchdog. */
+      if (session && (auto_open || carplay_autostart) && !place_full && !wireless
+          && (expand_left > 0 || now - session_since < 120000)
+          && (!cable_checked_at || now - cable_checked_at >= 2000)) {
+        cable_checked_at = now;
+        const int c = cable_phone();
+        if (c != cable_state) {
+          LOG("[auto] session %u: cable phone %d -> %d while live and not fullscreen", session_gen, cable_state, c);
+          const int was = cable_state;
+          cable_state = c;
+          if (was == 0 && c == 1) {
+            session_gen++; session_since = now; dismissed_gen = 0; no_picture_since = 0;
+            wanted = 1; resume_wanted = 0;
+            arm_expand("cable replugged under a live session", now);
+          }
+        }
+      }
     }
     /* first-plug watchdog (see the state above): software replug */
     if (restart_at && (int)(now - restart_at) >= 0 && running != 1) {
