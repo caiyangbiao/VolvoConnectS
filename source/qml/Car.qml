@@ -16,9 +16,8 @@
 // byte per tyre (view/car.c car_info.tyre[4]) with no unit or scale, and
 // SensusLink only ever turns it into the carTyreMask warning bits; the
 // struct's numeric values are fuel/speed/range. There is no real psi/kPa
-// source, so the corner cards show the warning plus a "-- psi / -- kPa"
-// placeholder (tyreNumericText) ready to wire if a source ever appears.
-// No numbers are invented.
+// source, so (0.4.46S) the corner cards show only the warning/normal
+// state per wheel; no placeholder numbers are shown or invented.
 // The dashboard (main.qml) reads day/there/known/wrong/alarm/summary/
 // statusLine/reach/far from this module through its Loader stand-in.
 import QtQuick 2.0
@@ -100,8 +99,6 @@ Item {
         return plane.tr("Issues: ", "异常：") + list.slice(0, 3).join(" · ")
              + plane.tr(" and ", " 等 ") + list.length + plane.tr(" items", " 项")
     }
-    // numeric pressure placeholder: no real psi/kPa signal exists (see header)
-    function tyreNumericText(bit) { return "-- psi · -- kPa" }
     // every differing part, for the floating overlay over CarPlay (main.qml)
     property int anomalyMask: carPartMask
     property string anomaly: {
@@ -289,8 +286,6 @@ Item {
                                    color: car.tyreAlert(modelData[0]) ? car.cWarn
                                         : car.carNorm === 1 ? theme.good : theme.text
                                    font.pixelSize: 21; font.weight: Font.Bold }
-                            Text { font.family: plane.fontFamily; text: car.tyreNumericText(modelData[0])
-                                   color: theme.text2; font.pixelSize: 15 }
                         }
                     }
                     Rectangle {     // leader line toward the wheel
@@ -404,14 +399,5 @@ Item {
                 }
             }
         }
-    }
-
-    // ---- bottom strip: module credit + BETA marking ----
-    Text {
-        font.family: plane.fontFamily
-        x: 24; y: 758; width: parent.width - 48; horizontalAlignment: Text.AlignHCenter
-        text: plane.tr("Vehicle status module: SensusLink by PaiPai (GPL-3.0), adapted · BETA 0.4.45S · untested",
-                       "车况模块：沃尔沃智联 SensusLink（PaiPai，GPL-3.0）适配 · BETA 0.4.45S · 未测试")
-        color: theme.warn; font.pixelSize: 18; wrapMode: Text.WordWrap
     }
 }
