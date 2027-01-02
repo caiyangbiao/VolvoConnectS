@@ -64,6 +64,8 @@ Item {
         chosen = s
     }
     function flip(app) { choose(0, (apps.indexOf(app) < 0 ? apps.concat(app) : apps.filter(function (a) { return a !== app })).join(",")) }
+    property var carModels: ["XC90", "XC60", "XC40", "S90", "S60", "V90", "V60", "EX90", "EX30"]
+    property int carModel: Math.max(0, Math.min(8, Number(choices[5]) || 0))   // car-status model choice; default XC90
     property int tab: 0                           // of the settings: 0 look, 1 home (both main interface), 2 CarPlay module
     property int dim: 0
     property int dimRate: 0
@@ -104,7 +106,7 @@ Item {
     property int picY: 0
     property int picW: 0
     property int picH: 0
-    onExpandAskedChanged: if (expandAsked > 0 && !full) fullScreenAsked()
+    onExpandAskedChanged: if (expandAsked > 0 && !full && page !== "setup") fullScreenAsked()
     onCarplaySettingsChanged: if (carplaySettings) { carplayPage = 0; openTab(2) }
     property int lent: 0
     property var tabs: [plane.tr("Look", "外观"), plane.tr("Home", "主页"), "CarPlay"]   // no Lysview phone/car tabs: CarPlay is the Chengdu-core module, the car is the 车况 module page
@@ -113,6 +115,20 @@ Item {
     // command 47 hides the picture (drawn over this page) and keeps the
     // session, so no unplugging; Back / the CarPlay tile brings it back.
     function openSettings() { command(47, 1); openTab(2) }
+    // 0.4.48S: settings (or half-screen) while CarPlay runs used to be
+    // pulled back to CarPlay after ~10 s (receiver wantFull / phone
+    // Expand re-arming fullscreen; the adapter now holds those while
+    // settings are open). Auto-return is 30 s, reset by interaction
+    // (tab/page/command changes below), with a manual return button.
+    property bool settingsHold: page === "setup" && live === 2
+    property bool wasShowing: false
+    function returnToCarPlay() { command(47, 0); page = "home"; if (!full) fullScreenAsked() }
+    Timer { id: returnAway; objectName: "returnAway"; interval: 30000
+            running: plane.settingsHold || (!plane.full && plane.live === 2 && plane.wasShowing)
+            onTriggered: plane.returnToCarPlay() }
+    onTabChanged: if (settingsHold) returnAway.restart()
+    onCarplayPageChanged: if (settingsHold) returnAway.restart()
+    onCommand: function(what, value) { if (settingsHold && what !== 47 && what !== 48) returnAway.restart() }
     property int pace: 220                        // ms that a page takes to come
     Theme { id: theme; accent: plane.accent < accents.length ? plane.accent : 0; day: plane.look === 1 || plane.look === 0 && carPage.day }
 
@@ -145,7 +161,8 @@ Item {
     function offer() { if (fresh && full && !showing && (page === "home" || page === "android")) page = "aa" }
     onAndroidStageChanged: { fresh = androidStage === 6; offer(); if (androidStage !== 6 && page === "aa") page = "android" }
     onAndroidPictureChanged: if (!androidPicture && page === "aa") page = "android"      // left in the phone's own menu
-    onShowingChanged: { if (showing) { page = "home"; if (plane.anomaly !== "") overlayAway.restart() } else plane.now = new Date() }
+    onShowingChanged: { if (showing) { wasShowing = true; page = "home"; if (plane.anomaly !== "") overlayAway.restart() } else plane.now = new Date() }
+    onLiveChanged: if (live !== 2) wasShowing = false
     function go(site) { page = "web"; browser.open(site) }
     onFullChanged: if (!full) { page = "home"; command(2, 0) } else if (!greeted) { greeted = true; if (wants(3)) greeting.restart(); offer() } else offer()      // so the app always opens on its dashboard
 
@@ -188,7 +205,9 @@ Item {
     // doorAlert behaviour). No anomaly, no strip, full picture.
     property bool overlayOn: showing && anomaly !== ""
     property bool overlayBig: overlayAway.running || (overlayTest > 0 && testAway.running)
-    property int bannerH: (overlayOn || (showing && overlayTest > 0 && testAway.running)) ? (overlayBig ? 104 : 48) : 0
+    property int overlayLines: overlayTest > 0 && testAway.running ? 3 : anomaly === "" ? 0 : anomaly.split("\n").length
+    property int bannerH: (overlayOn || (showing && overlayTest > 0 && testAway.running))
+                          ? Math.min(230, (overlayBig ? 20 : 14) + overlayLines * (overlayBig ? 46 : 34)) : 0
     onBannerHChanged: command(48, bannerH)
     Timer { interval: 30000; repeat: true; running: plane.overlayOn && !overlayAway.running
             onTriggered: overlayAway.restart() }
@@ -230,7 +249,7 @@ Item {
                 Behavior on y { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
                 x: !plane.full ? 352 : side ? 242 : 54; y: !plane.full ? 0 : side ? 75 : 128
                 width: !plane.full ? 396 : side ? 595 : 640; height: width * 450 / 640
-                Image { anchors.fill: parent; visible: own.status !== Image.Ready; source: "car" + theme.end }
+                Image { objectName: "frontCar"; anchors.fill: parent; visible: own.status !== Image.Ready; source: "front-" + plane.carModels[plane.carModel].toLowerCase() + theme.end }
                 Image { id: own; objectName: "own"; anchors.fill: parent; cache: false; source: plane.picture ? "../../data/car" + theme.end : "" }
             }
 
@@ -526,6 +545,20 @@ Item {
                 Image { x: parent.width - 52; y: 25; width: 26; height: 26; source: "forward" + (theme.day ? ".png" : "-day.png") }
                 MouseArea { anchors.fill: parent; onClicked: { away.stop(); plane.page = "car" } }
             }
+            Rectangle {
+                // manual return to CarPlay from settings (0.4.48S); the
+                // 30 s auto-return timer resets on interaction
+                objectName: "returnCarPlay"
+                z: 60
+                visible: plane.settingsHold
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 18
+                width: 300; height: 56; radius: 28; color: theme.main
+                Text { font.family: plane.fontFamily; anchors.centerIn: parent
+                       text: plane.tr("Return to CarPlay", "返回 CarPlay")
+                       color: theme.mainText; font.pixelSize: 23; font.weight: Font.Bold }
+                MouseArea { anchors.fill: parent; onClicked: plane.returnToCarPlay() }
+            }
         }
 
         Text { font.family: plane.fontFamily;
@@ -575,24 +608,32 @@ Item {
             onReleased: tell(touchPoints, 0)
             onCanceled: tell(touchPoints, 0)
         }
-        Rectangle {
+        Item {
             // floating anomaly overlay (see plane.anomaly): above the CarPlay
-            // touch area in z, but no MouseArea, so it never blocks a finger
+            // touch area in z, but no MouseArea, so it never blocks a finger.
+            // 0.4.48S: background box 10% opacity, warning text orange,
+            // each alert its own line, top-aligned, horizontally centred.
             objectName: "carOverlay"
             z: 50
             property bool test: plane.overlayTest > 0 && testAway.running
             visible: test || plane.overlayOn
             x: 24; y: 6; width: parent.width - 48
-            height: (plane.bannerH > 0 ? plane.bannerH : 104) - 12; radius: 24
-            color: theme.day ? "#fde8e9" : "#3a0d12"
-            border.width: 2; border.color: "#e5484d"
-            Text { font.family: plane.fontFamily; id: overlayWords
-                   x: 28; y: 18; width: parent.width - 56; wrapMode: Text.WordWrap
-                   text: parent.test ? plane.tr("Test overlay: Check: Front left door · Sunroof · Front left tyre",
-                                                "测试提示：请检查：左前门 · 天窗 · 左前胎压")
+            height: (plane.bannerH > 0 ? plane.bannerH : 122) - 12
+            Rectangle { objectName: "overlayBg"; anchors.fill: parent; radius: 24
+                        color: "#ff8a00"; opacity: 0.10 }
+            Rectangle { anchors.fill: parent; radius: 24; color: "transparent"
+                        border.width: 2; border.color: "#66ff8a00" }
+            Text { font.family: plane.fontFamily; id: overlayWords; objectName: "overlayWords"
+                   anchors.horizontalCenter: parent.horizontalCenter; y: 8
+                   width: parent.width - 40
+                   horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignTop
+                   wrapMode: Text.WordWrap; lineHeight: 1.15
+                   text: parent.test ? plane.tr("Test overlay: Check: Front left door\nSunroof\nFront left tyre",
+                                                "测试提示：请检查：左前门\n天窗\n左前胎压")
                                      : plane.anomaly
-                   color: theme.day ? "#5c0a0e" : "#ffd7d9"; font.pixelSize: plane.overlayBig ? 26 : 20; font.weight: Font.Bold
-                   maximumLineCount: plane.overlayBig ? 2 : 1; elide: Text.ElideRight }
+                   color: theme.day ? "#d96c00" : "#ffa028"
+                   font.pixelSize: plane.overlayBig ? 25 : 20; font.weight: Font.Bold
+                   maximumLineCount: Math.max(1, plane.overlayLines); elide: Text.ElideRight }
         }
         MultiPointTouchArea {                           // on Android Auto's picture. The unit's Qt gives fingers or a mouse; this takes both
             objectName: "fingers"
