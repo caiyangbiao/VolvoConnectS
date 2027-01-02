@@ -108,6 +108,18 @@ Item {
             list.push((list.length === 0 ? plane.tr("Check: ", "请检查：") : "") + partNames[i])
         return list.join("\n")   // 0.4.48S: each alert on its own line in the overlay
     }
+    // positional warnings for the full home page (0.4.49S): left-side
+    // parts left, right-side right, sunroof/trunk at their own places
+    function warnSide(left) {
+        if (!known) return ""
+        var idx = left ? [0, 2, 5, 7, 10, 12] : [1, 3, 6, 8, 11, 13], list = []
+        for (var i = 0; i < idx.length; i++) if (carPartMask & (1 << idx[i])) list.push(partNames[idx[i]])
+        return list.join("\n")
+    }
+    property string warnLeft: warnSide(true)
+    property string warnRight: warnSide(false)
+    property string warnSunroof: known && (carPartMask & (1 << 9)) ? partNames[9] : ""
+    property string warnTrunk: known && (carPartMask & (1 << 4)) ? partNames[4] : ""
     function tyreText(bit) {
         if (!there) return plane.tr("No signal", "无信号")
         if (carNorm === 0) return plane.tr("To calibrate", "待校准")
