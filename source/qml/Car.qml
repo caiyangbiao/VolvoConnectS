@@ -94,7 +94,7 @@ Item {
                                            "未校准：关好全部车门车窗天窗后点右侧校准")
         var list = []
         for (var i = 0; i < 14; i++) if (carPartMask & (1 << i)) list.push(partNames[i])
-        if (list.length === 0) return plane.tr("All 14 shut · tyres OK", "14 路门窗天窗全部闭锁 · 四轮胎压正常")
+        if (list.length === 0) return plane.tr("All 14 shut · tyres OK", "14 路门窗天窗全部关闭 · 四轮胎压正常")
         if (list.length <= 3) return plane.tr("Issues: ", "异常：") + list.join(" · ")
         return plane.tr("Issues: ", "异常：") + list.slice(0, 3).join(" · ")
              + plane.tr(" and ", " 等 ") + list.length + plane.tr(" items", " 项")
@@ -117,7 +117,7 @@ Item {
     property string statusLine: !there ? plane.tr("No word from the car yet", "尚未收到车辆信息")
                               : !known ? plane.tr("Not calibrated", "未校准")
                               : carDoors ? plane.tr("Issues: ", "异常 ") + carDoors + plane.tr("", " 项")
-                              : plane.tr("All shut", "全部闭锁")   // 0.4.48S: homepage shows no "tyres OK" text
+                              : plane.tr("All shut", "全部关闭")   // 0.4.48S: homepage shows no "tyres OK" text; 0.4.49S wording 关闭
     property string summary: known ? statusLine : ""
     property bool wrong: low || carDoors > 0
     // what is worth a message on top of every page; a window is not
