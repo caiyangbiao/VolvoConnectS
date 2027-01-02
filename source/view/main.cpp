@@ -45,7 +45,9 @@ extern "C" int ihu_main(void)
   wsprintfW(qdir, L"%sqml", dir);
   wsprintfW(path, L"%s\\main.qml", qdir);
 
+  LOG("[view] carplay_start");
   carplay_start();                                         /* before Qt, which takes up to ten seconds while the unit starts: the iPhone may connect meanwhile */
+  LOG("[view] carplay_start done, starting Qt");
 
   /* Qt objects live for the whole process: allocated generously, never freed */
   qInstallMessageHandler(on_qt_message);
@@ -63,8 +65,14 @@ extern "C" int ihu_main(void)
   }
 
   ViewShell *shell = shell_start(view);
+  LOG("[view] loading qml/main.qml");
+  log_sync();                                              /* if QML faults, the log up to here (and Qt's own words) is on disk */
   view->setSource(QUrl::fromLocalFile(qs(path)));
+  LOG("[view] qml/main.qml %s", view->rootObject() ? "loaded, root object there" : "DID NOT LOAD, no root object: see the [qt] lines above");
+  log_sync();
   shell_qml_loaded(shell);
+  LOG("[view] QML loaded");
+  carplay_qt_up();                                         /* 0.4.3S-fix: QtVictoriaIF day/night init only once Qt exists */
   LOG("[view] entering the event loop");
   int rc = QGuiApplication::exec();
   carplay_end();
