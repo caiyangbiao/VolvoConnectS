@@ -51,8 +51,8 @@ Item {
     property var choices: chosen.split("|")
     property string lang: choices[4] === "zh" ? "zh" : "en"   // interface language, kept in choices[4]
     function tr(en, zh) { return lang === "zh" ? zh : en }
-    FontLoader { id: cjk; source: "cjk.ttf" }              // subset Noto Sans CJK SC (TrueType glyf outlines: the unit's old Qt/GDI cannot load CFF OpenType, which showed Chinese as boxes in 0.4.0)
-    property string fontFamily: cjk.status === FontLoader.Ready && cjk.name !== "" ? cjk.name : "Noto Sans CJK SC, Microsoft YaHei, SimSun, sans-serif"
+    FontLoader { id: cjk; source: "cjk.ttf" }              // 0.4.49S: subset Noto Serif SC (Songti-style serif, TrueType glyf outlines: the unit's old Qt/GDI cannot load CFF OpenType, which showed Chinese as boxes in 0.4.0)
+    property string fontFamily: cjk.status === FontLoader.Ready && cjk.name !== "" ? cjk.name : "Noto Serif SC, SimSun, Songti SC, serif"
     property var apps: chosen === "" ? Object.keys(all) : choices[0].split(",").filter(function (a) { return all[a] !== undefined })
     property var all: ({ android: [plane.tr("Android", "安卓"), "phone"], web: [plane.tr("Browser", "浏览器"), "web"], news: [plane.tr("News", "新闻"), "news"], wiki: [plane.tr("Wikipedia", "维基百科"), "wiki"], game: [plane.tr("Lights off", "关灯游戏"), "game"] })
     function wants(which) { return choices[which] !== "0" }          // 1 weather, 2 fuel, 3 the welcome
@@ -249,7 +249,7 @@ Item {
                 Behavior on y { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
                 x: !plane.full ? 352 : side ? 242 : 54; y: !plane.full ? 0 : side ? 75 : 128
                 width: !plane.full ? 396 : side ? 595 : 640; height: width * 450 / 640
-                Image { objectName: "frontCar"; anchors.fill: parent; visible: own.status !== Image.Ready; source: "front-" + plane.carModels[plane.carModel].toLowerCase() + theme.end }
+                Image { objectName: "frontCar"; anchors.fill: parent; visible: own.status !== Image.Ready; source: "front-xc90-facelift" + theme.end }   // 0.4.49S: XC90 facelift front on half/full home; model selection stays on the car-status page
                 Image { id: own; objectName: "own"; anchors.fill: parent; cache: false; source: plane.picture ? "../../data/car" + theme.end : "" }
             }
 
@@ -308,7 +308,7 @@ Item {
                     color: theme.main
                     Rectangle { anchors.fill: parent; radius: 34; visible: carplayPress.pressed; color: theme.mainDown }
                     Text { font.family: plane.fontFamily; x: 30; y: 28; text: plane.tr("CarPlay", "CarPlay"); color: theme.mainText; font.pixelSize: 38; font.weight: Font.DemiBold }
-                    Text { font.family: plane.fontFamily; x: 30; y: 80; text: parent.detail; color: theme.mainText2; font.pixelSize: 23 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 80; text: parent.detail; color: theme.mainText2; font.pixelSize: 20 }   // necessary label kept, 3 sizes smaller
                     Rectangle { x: 262; y: 42; width: 56; height: 56; radius: 28; color: theme.mainText; Image { anchors.centerIn: parent; width: 28; height: 28; source: "forward" + theme.end } }
                     MouseArea {
                         id: carplayPress
@@ -328,10 +328,10 @@ Item {
                     Rectangle { anchors.fill: parent; radius: 34; visible: carPress.pressed; color: theme.line }
                     Text { font.family: plane.fontFamily; id: miles; objectName: "miles"; x: 30; anchors.verticalCenter: parent.verticalCenter; visible: carPage.reach > 0; text: carPage.reach; color: theme.text; font.pixelSize: carPage.reach > 999 ? 60 : 80; font.weight: Font.Light }
                     Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 36; visible: carPage.reach > 0; text: carPage.far; color: theme.text; font.pixelSize: 28 }
-                    Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 72; visible: carPage.reach > 0; text: plane.tr("to empty", "续航"); color: theme.text2; font.pixelSize: 23 }
+                    Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 72; visible: carPage.reach > 0; text: plane.tr("to empty", "剩余里程"); color: theme.text2; font.pixelSize: 20 }
                     Text { font.family: plane.fontFamily; x: 30; y: 32; visible: carPage.reach <= 0; text: plane.tr("Vehicle Status", "车况总览"); color: theme.text; font.pixelSize: 34 }
-                    Text { font.family: plane.fontFamily; x: 30; y: 80; visible: carPage.reach <= 0; text: carPage.there ? plane.tr("Doors, windows, tyres", "门窗胎压 14 路") : plane.tr("No word yet", "暂无信息"); color: theme.text2; font.pixelSize: 23 }
-                    Text { font.family: plane.fontFamily; x: 30; y: 106; visible: carPage.known; text: carPage.statusLine; color: carPage.wrong ? theme.warn : theme.good; font.pixelSize: 20 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 80; visible: carPage.reach <= 0; text: carPage.there ? plane.tr("Doors, windows, tyres", "门窗胎压 14 路") : plane.tr("No word yet", "暂无信息"); color: theme.text2; font.pixelSize: 20 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 106; visible: carPage.known; text: carPage.statusLine; color: carPage.wrong ? theme.warn : theme.good; font.pixelSize: 17 }
                     Image { x: 296; y: 57; width: 26; height: 26; opacity: .6; source: "forward" + theme.end }
                     MouseArea { id: carPress; anchors.fill: parent; onClicked: plane.page = "car" }
                 }
@@ -345,9 +345,8 @@ Item {
                             property real room: 684 / plane.apps.length
                             x: 8 + index * room; y: 8; width: room; height: 108
                             Rectangle { anchors.fill: parent; radius: 26; visible: appPress.pressed; color: theme.line }
-                            Image { anchors.horizontalCenter: parent.horizontalCenter; y: 18; width: 42; height: 42; source: plane.all[modelData][1] + theme.end }
-                            Rectangle { x: parent.width / 2 + 23; y: 16; width: 10; height: 10; radius: 5; color: theme.good; visible: modelData === "android" && plane.androidStage === 6 }
-                            Text { font.family: plane.fontFamily; anchors.horizontalCenter: parent.horizontalCenter; y: 72; text: plane.all[modelData][0]; color: theme.text2; font.pixelSize: 19 }
+                            Image { anchors.horizontalCenter: parent.horizontalCenter; y: 33; width: 42; height: 42; source: plane.all[modelData][1] + theme.end }   // 0.4.49S: bottom menu label texts removed
+                            Rectangle { x: parent.width / 2 + 23; y: 31; width: 10; height: 10; radius: 5; color: theme.good; visible: modelData === "android" && plane.androidStage === 6 }
                             MouseArea {
                                 id: appPress
                                 anchors.fill: parent
@@ -524,6 +523,98 @@ Item {
                 color: theme.text2; font.pixelSize: 28; wrapMode: Text.WordWrap
                 text: plane.car === 2 ? plane.tr("The iPhone is connected.", "iPhone 已连接。") : plane.car < 0 ? plane.tr("This car's CarPlay cannot be used.", "此车的 CarPlay 不可用。") : plane.androidStage === 6 ? plane.tr("Android Auto is connected.", "Android Auto 已连接。") : plane.tr("Connect the iPhone for CarPlay.", "连接 iPhone 使用 CarPlay。")
             }
+            // 0.4.49S half-screen home: remaining range + car-status entry
+            Row {
+                objectName: "halfHome"
+                x: 40; spacing: 18
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 112
+                visible: !plane.full
+                Text { font.family: plane.fontFamily; objectName: "halfRange"
+                       anchors.verticalCenter: parent.verticalCenter
+                       visible: carPage.reach > 0
+                       text: plane.tr("Range ", "剩余里程 ") + carPage.reach + " " + carPage.far
+                       color: theme.text; font.pixelSize: 28; font.weight: Font.Bold }
+                Rectangle {
+                    objectName: "halfCarEntry"
+                    width: 240; height: 56; radius: 28
+                    color: halfCarPress.pressed ? theme.line : theme.card
+                    Text { font.family: plane.fontFamily; anchors.centerIn: parent
+                           text: plane.tr("Vehicle Status", "车况总览"); color: theme.text; font.pixelSize: 22 }
+                    MouseArea { id: halfCarPress; anchors.fill: parent
+                                onClicked: { plane.page = "car"; plane.fullScreenAsked() } }
+                }
+            }
+            // 0.4.49S half-screen door-open warning: top-aligned centred
+            // dialog, warning text + the car-status page's top-view car
+            // image centred, door/window diagram in amber lines (same
+            // positions as Car.qml: doors bits0-3, windows bits5-8,
+            // tailgate bit4, sunroof bit9).
+            Rectangle {
+                objectName: "halfWarn"
+                z: 40
+                visible: !plane.full && carPage.anomaly !== ""
+                anchors.horizontalCenter: parent.horizontalCenter; y: 8
+                width: Math.min(560, parent.width - 32); height: 232; radius: 28
+                color: theme.day ? "#f2ffffff" : "#f21c1f24"
+                border.width: 2; border.color: "#ffb454"
+                Text { font.family: plane.fontFamily; objectName: "halfWarnText"
+                       anchors.horizontalCenter: parent.horizontalCenter; y: 12
+                       width: parent.width - 40; horizontalAlignment: Text.AlignHCenter
+                       wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
+                       text: carPage.anomaly
+                       color: theme.day ? "#d96c00" : "#ffa028"
+                       font.pixelSize: 20; font.weight: Font.Bold; lineHeight: 1.15 }
+                Item {
+                    id: halfCar
+                    anchors.horizontalCenter: parent.horizontalCenter; y: 120
+                    property real carH: 104
+                    property var aspects: [0.4422, 0.4516, 0.4734, 0.4156, 0.4375, 0.4203, 0.45, 0.4328, 0.4778]
+                    property real carW: carH * aspects[plane.carModel]
+                    width: carW; height: carH
+                    Image { anchors.fill: parent; fillMode: Image.Stretch; smooth: true
+                            source: "top-" + plane.carModels[plane.carModel].toLowerCase() + (theme.day ? "-white.png" : "-black.png") }
+                    Repeater {   // open doors, amber lines at the door places
+                        model: 4
+                        Rectangle {
+                            property bool isLeft: index % 2 === 0
+                            property bool front: index < 2
+                            visible: (carPage.anomalyMask & (1 << index)) !== 0
+                            x: isLeft ? -4 : halfCar.carW - 1
+                            y: halfCar.carH * (front ? 0.38 : 0.555)
+                            width: 5; height: halfCar.carH * (front ? 0.17 : 0.16); radius: 2
+                            color: "#ffb454"
+                            rotation: isLeft ? 55 : -55
+                            transformOrigin: isLeft ? Item.TopLeft : Item.TopRight
+                        }
+                    }
+                    Repeater {   // open windows, amber lines at the window places
+                        model: 4
+                        Rectangle {
+                            property bool isLeft: index % 2 === 0
+                            property bool front: index < 2
+                            visible: (carPage.anomalyMask & (1 << (5 + index))) !== 0
+                            x: isLeft ? halfCar.carW * 0.20 : halfCar.carW * 0.80 - 5
+                            y: halfCar.carH * (front ? 0.405 : 0.56)
+                            width: 5; height: halfCar.carH * (front ? 0.125 : 0.115); radius: 2
+                            color: "#ffb454"
+                        }
+                    }
+                    Rectangle {   // sunroof open
+                        visible: (carPage.anomalyMask & (1 << 9)) !== 0
+                        x: halfCar.carW * 0.22; width: halfCar.carW * 0.56
+                        y: halfCar.carH * 0.42; height: halfCar.carH * 0.18
+                        color: "transparent"; border.width: 4; border.color: "#ffb454"; radius: 8
+                    }
+                    Rectangle {   // tailgate open
+                        visible: (carPage.anomalyMask & (1 << 4)) !== 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: halfCar.carH - 14; width: halfCar.carW * 0.8; height: 6; radius: 3
+                        color: "#ffb454"
+                    }
+                }
+                MouseArea { anchors.fill: parent
+                            onClicked: { plane.page = "car"; plane.fullScreenAsked() } }
+            }
             Row {
                 id: keys
                 x: 24; spacing: 12
@@ -569,6 +660,36 @@ Item {
             color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
             text: plane.tr("Unplug the iPhone and connect it again for the full size.", "拔下 iPhone 再连接即可全屏。")
         }
+        // 0.4.49S: Volvo Connect S Settings entry inside the CarPlay
+        // picture (fullscreen corner and live-tile/half-screen corner).
+        // The video plane draws over QML, so paint.h scissors this
+        // bottom-right corner out of the picture (adapter corner cut,
+        // 314x70) and the pill shows/takes touches there; the touch
+        // area below skips points inside the pill. Opens settings
+        // without unplugging (command 47 keeps the session); return
+        // via the Return to CarPlay button or the 30 s auto-return.
+        Rectangle {
+            id: cpPill
+            objectName: "cpSettingsPill"
+            z: 70
+            visible: plane.showing || plane.tileShowing > 0
+            width: 300; height: 56; radius: 28
+            x: plane.tileShowing > 0 && plane.picW > 0
+               ? plane.picX - plane.safeX + plane.picW - width - 10
+               : parent.width - width - 14
+            y: plane.tileShowing > 0 && plane.picH > 0
+               ? plane.picY - plane.freeY + plane.picH - height - 10
+               : parent.height - height - 14
+            color: cpPillPress.pressed ? theme.line : theme.day ? "#e6ffffff" : "#d91c1f24"
+            border.width: 2; border.color: theme.day ? "#40000000" : "#66ffffff"
+            Image { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; source: "setup" + theme.end }
+            Text { font.family: plane.fontFamily; x: 54; anchors.verticalCenter: parent.verticalCenter
+                   width: parent.width - 62; elide: Text.ElideRight
+                   text: plane.tr("Volvo Connect S Settings", "Volvo Connect S 设置")
+                   color: theme.text; font.pixelSize: 18; font.weight: Font.Bold }
+            MouseArea { id: cpPillPress; anchors.fill: parent; anchors.margins: -6
+                        onClicked: { plane.openSettings(); if (!plane.full) plane.fullScreenAsked() } }
+        }
         MultiPointTouchArea {                           // Volvo Connect S: fingers with their place, two of them for pinch-to-zoom
             objectName: "touch"
             anchors.fill: parent; enabled: plane.showing || plane.tileShowing > 0; visible: enabled
@@ -583,6 +704,8 @@ Item {
                         if (!bits || used === 3) continue
                         slots[id] = used & 1
                     }
+                    if (cpPill.visible && p.x >= cpPill.x && p.x < cpPill.x + cpPill.width
+                        && p.y >= cpPill.y && p.y < cpPill.y + cpPill.height) continue   // the settings pill's corner is not CarPlay's
                     var x, y
                     if (plane.tileShowing > 0 && plane.picW > 0) {
                         x = Math.max(0, Math.min(911, Math.floor((p.x - (plane.picX - plane.safeX)) * 912 / plane.picW)))
