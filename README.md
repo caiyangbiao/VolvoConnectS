@@ -53,8 +53,8 @@ CarPlay 内核**（接收器/蓝牙程序保留原名、用其共享内存驱动
 
 ## Install / 安装
 
-App ID **`0x000000F2`**, version code **17**, VBF letters **MZ**
-(0.4.49S prerelease; Homebrew offers 0.4.48S, code 16, MY).
+App ID **`0x000000F2`**, version code **18**, VBF letters **NA**
+(0.4.49S same-version rebuild prerelease; Homebrew offers 0.4.48S, code 16, MY).
 **Uninstall Volvo Connect Full, the old Volvo Connect S (`0x000000F1`),
 the Chengdu SensusCarPlay app (`0x000000E9`) and any other CarPlay app
 first** — this build shares the Chengdu receiver's shared-memory/mutex
@@ -80,6 +80,23 @@ The nis057489-core version, **Volvo Connect Full**, lives in
 ## Changelog / 变动日记
 
 ### 0.4.49S — 2027-01-01 (UNTESTED prerelease / 未实车测试预发布)
+- **Same-version rebuild, code 18, letters NA** (Yang corrections):
+  CarPlay icon re-embedded at the app-tile framing (96%, 115x115 in the
+  120x120 OEM slot) so it corresponds to the Volvo Connect S app icon,
+  name VolvoConnectS (13-char field); alarm replaces the top-right
+  (half-screen) / home vehicle image with the car-status top-view
+  image, warning text overlaid ON that image, door/window amber lines;
+  remaining range is a button in the same row as Open full view /
+  Settings (tap -> car-status); homepage XC90 front is now a full
+  front PHOTO-style image (photorealistic render, not a real photo;
+  day/night, default; model selection on car-status unchanged);
+  diagnostics Kernel line shows 0.4.49S (upstream credits/versions
+  below unchanged). Still UNTESTED; Homebrew stays 0.4.48S.
+  / 同版本重构（代码 18、字母 NA）：CarPlay 图标与应用图标同框
+  （96%）、名称 VolvoConnectS；报警时右上/主页车图换车况俯视图、
+  警告文字叠在俯视图上、门窗琥珀线；剩余里程按钮与打开全屏/设置
+  同一行、点按进车况；主页 XC90 为完整正面照片风格图（渲染图、
+  非实拍，日/夜）；诊断内核显示 0.4.49S。仍未实车测试。
 - On in-car-verified 0.4.48S (2020 XC90, IHU 3.2). CarPlay identity:
   receiver/Bluetooth session name patched in place `SensusCarPlay` ->
   `VolvoConnectS` (13 chars, the fixed field cannot hold the spaced
