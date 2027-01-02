@@ -194,23 +194,21 @@ Item {
     onAnomalyChanged: if (anomaly !== "" && showing) overlayAway.restart()
     property int overlayTest: 0
     onOverlayTestChanged: if (overlayTest > 0) testAway.restart()
-    Timer { id: overlayAway; interval: plane.told }
-    Timer { id: testAway; interval: 6000 }
+    Timer { id: overlayAway; interval: 10000 }   // 0.4.50S: overlay shows 10 s only
+    Timer { id: testAway; interval: 10000 }
     // 0.4.47S: the picture is drawn OVER this page (screen_draw, after
     // rendering), so the QML banner alone was covered by CarPlay - the
     // diagnostics test showed only because no picture was up. The picture
-    // now gives up a strip at the top (command 48 -> adapter banner_h):
-    // tall for 9 s on a change / entering CarPlay, then a slim strip that
-    // stays while the anomaly does and re-expands every 30 s (Chengdu
-    // doorAlert behaviour). No anomaly, no strip, full picture.
-    property bool overlayOn: showing && anomaly !== ""
+    // now gives up a strip at the top (command 48 -> adapter banner_h).
+    // 0.4.50S (Yang): the warning overlay shows for 10 s only on a change /
+    // entering CarPlay, then hides completely - no persistent slim strip,
+    // no periodic re-expand. It reappears only on a new anomaly change.
+    property bool overlayOn: showing && anomaly !== "" && overlayAway.running
     property bool overlayBig: overlayAway.running || (overlayTest > 0 && testAway.running)
     property int overlayLines: overlayTest > 0 && testAway.running ? 3 : anomaly === "" ? 0 : anomaly.split("\n").length
     property int bannerH: (overlayOn || (showing && overlayTest > 0 && testAway.running))
-                          ? Math.min(230, (overlayBig ? 20 : 14) + overlayLines * (overlayBig ? 46 : 34)) : 0
+                          ? Math.min(230, 20 + overlayLines * 46) : 0
     onBannerHChanged: command(48, bannerH)
-    Timer { interval: 30000; repeat: true; running: plane.overlayOn && !overlayAway.running
-            onTriggered: overlayAway.restart() }
 
     property string why: live === -1 ? plane.tr("The car's CarPlay picture was not found.", "未找到车辆的 CarPlay 画面。") : live === -2 ? plane.tr("The car's CarPlay program did not answer.", "车辆的 CarPlay 程序无响应。")
                        : live === -3 ? plane.tr("The iPhone sent no picture.", "iPhone 未发送画面。") : live === -4 ? plane.tr("The car has no second video decoder free.", "车辆没有空闲的第二视频解码器。") : ""
@@ -748,36 +746,9 @@ Item {
             color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
             text: plane.tr("Unplug the iPhone and connect it again for the full size.", "拔下 iPhone 再连接即可全屏。")
         }
-        // 0.4.49S: Volvo Connect S Settings entry inside the CarPlay
-        // picture (fullscreen corner and live-tile/half-screen corner).
-        // The video plane draws over QML, so paint.h scissors this
-        // bottom-right corner out of the picture (adapter corner cut,
-        // 314x70) and the pill shows/takes touches there; the touch
-        // area below skips points inside the pill. Opens settings
-        // without unplugging (command 47 keeps the session); return
-        // via the Return to CarPlay button or the 30 s auto-return.
-        Rectangle {
-            id: cpPill
-            objectName: "cpSettingsPill"
-            z: 70
-            visible: plane.showing || plane.tileShowing > 0
-            width: 300; height: 56; radius: 28
-            x: plane.tileShowing > 0 && plane.picW > 0
-               ? plane.picX - plane.safeX + plane.picW - width - 10
-               : parent.width - width - 14
-            y: plane.tileShowing > 0 && plane.picH > 0
-               ? plane.picY - plane.freeY + plane.picH - height - 10
-               : parent.height - height - 14
-            color: cpPillPress.pressed ? theme.line : theme.day ? "#e6ffffff" : "#d91c1f24"
-            border.width: 2; border.color: theme.day ? "#40000000" : "#66ffffff"
-            Image { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; source: "setup" + theme.end }
-            Text { font.family: plane.fontFamily; x: 54; anchors.verticalCenter: parent.verticalCenter
-                   width: parent.width - 62; elide: Text.ElideRight
-                   text: plane.tr("Volvo Connect S Settings", "Volvo Connect S 设置")
-                   color: theme.text; font.pixelSize: 18; font.weight: Font.Bold }
-            MouseArea { id: cpPillPress; anchors.fill: parent; anchors.margins: -6
-                        onClicked: { plane.openSettings(); if (!plane.full) plane.fullScreenAsked() } }
-        }
+        // 0.4.50S: bottom-right settings pill removed (Yang: took too
+        // much of the CarPlay picture). Settings stay reachable from
+        // the half-screen tile button row.
         MultiPointTouchArea {                           // Volvo Connect S: fingers with their place, two of them for pinch-to-zoom
             objectName: "touch"
             anchors.fill: parent; enabled: plane.showing || plane.tileShowing > 0; visible: enabled
@@ -792,8 +763,6 @@ Item {
                         if (!bits || used === 3) continue
                         slots[id] = used & 1
                     }
-                    if (cpPill.visible && p.x >= cpPill.x && p.x < cpPill.x + cpPill.width
-                        && p.y >= cpPill.y && p.y < cpPill.y + cpPill.height) continue   // the settings pill's corner is not CarPlay's
                     var x, y
                     if (plane.tileShowing > 0 && plane.picW > 0) {
                         x = Math.max(0, Math.min(911, Math.floor((p.x - (plane.picX - plane.safeX)) * 912 / plane.picW)))
