@@ -242,9 +242,4 @@ Item {
                action: cp.sure ? plane.tr("Delete?", "确认删除？") : plane.tr("Clear", "清除")
                onTapped: if (cp.sure) { cp.sure = 0; plane.command(28, 1) } else cp.sure = 1 }
     }
-    Text { font.family: plane.fontFamily; x: 40; y: 68 + 522 + 14; width: parent.width - 80
-           visible: plane.carplayPage === 3; wrapMode: Text.WordWrap
-           color: theme.text2; font.pixelSize: 21
-           text: plane.tr("Volvo Connect S 0.4.45S · BETA, untested · Chengdu SensusCarPlay 1.0.31-beta core (GPL-3.0, klusekP lineage after LIVI)",
-                          "Volvo Connect S 0.4.45S · BETA 未测试 · SensusCarPlay 1.0.31-beta 内核（GPL-3.0，klusekP，基于 LIVI）") }
 }
