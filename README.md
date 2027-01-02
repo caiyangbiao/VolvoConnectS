@@ -2,12 +2,14 @@
 
 A Homebrew repository for Volvo Sensus IHU 3.2 head units.
 **0.4.48S is in-car verified and is what Homebrew offers here.**
-Tested by Yang on a **2020 Volvo XC90, IHU 3.2** (2027-01-01): pass.
+**0.4.49S is an UNTESTED prerelease** (release download / USB only;
+Homebrew stays on 0.4.48S).
+Tested by Yang on a **2020 Volvo XC90, IHU 3.2** (2027-01-01): 0.4.48S pass.
 (0.4.47S was likewise verified there, incl. the car-status anomaly
-overlay in CarPlay.) / **0.4.48S 已实车验证，Homebrew 提供此版**
-（2020 XC90、IHU 3.2，2027-01-01 实车测试通过）。
+overlay in CarPlay.) / **0.4.48S 已实车验证，Homebrew 提供此版；
+0.4.49S 为未实车测试的预发布版**（2020 XC90、IHU 3.2）。
 
-**Volvo Connect S 0.4.48S = Lysview main/navigation interface**
+**Volvo Connect S 0.4.49S = Lysview main/navigation interface**
 (dashboard, WEX fuel prices, EN/中文， day/night, settings, Android Auto,
 browser; Zephyre195, in the Volvo Connect Full 0.4.1 merge by nis057489)
 **+ Chengdu SensusCarPlay 1.0.31-beta CarPlay core**
@@ -16,8 +18,12 @@ on LIVI by Lasse Heitgres) **+ 沃尔沃智联 SensusLink car-status module**
 (PaiPai, GPL-3.0).
 
 Integration route: the Chengdu receiver and Bluetooth programs are shipped
-**verbatim under their own names** (`SensusCarPlayReceiver.exe`,
-`SensusCarPlayBluetooth.exe`) and driven by our Lysview host through their
+**under their own names** (`SensusCarPlayReceiver.exe`,
+`SensusCarPlayBluetooth.exe`; in 0.4.49S two same-length identity fields
+are patched in place — session name `SensusCarPlay` -> `VolvoConnectS`
+and the embedded 120x120 OEM icon -> the Volvo Connect S icon — so the
+CarPlay screen and iPhone CarPlay settings show this app; no code bytes
+change, see `source/chengdu/PATCH-0.4.49S.txt`) and driven by our Lysview host through their
 `SensusCarPlayArea30` shared memory, exactly as the Chengdu host drives
 them. The Chengdu view host is not used (it has no Lysview/WEX/browser/
 Android Auto services); its host-side extras are ported instead:
@@ -30,24 +36,25 @@ skin is not ported; Lysview day/night + accent colour stays.
 The Chengdu receiver is a 1.0.20-era core (it reports "1.0.20-beta"
 internally), so features klusekP 1.0.21 added are **not** in this build and
 their controls are removed, not left dead: CarPlay theme following the car,
-settings from the icon on the CarPlay screen (that icon presses Home),
+settings from the icon on the CarPlay screen (that icon presses Home;
+0.4.49S adds our own Volvo Connect S Settings pill in the picture corner),
 driver-display map on/off, compass / speed-limit / display-scale choices.
 Sound gains and independent nav volume remain (mixed on the host side).
 Full corresponding source is in `source/` (GPL); the Chengdu fork source is
-unpublished, so for the two verbatim binaries the corresponding source is
+unpublished, so for the two binaries the corresponding source is
 this tree plus upstream klusekP (see `UPSTREAM.lock`).
 
-**Volvo Connect S 0.4.48S = Lysview 主界面**（仪表盘、WEX 油价、中英、
+**Volvo Connect S 0.4.49S = Lysview 主界面**（仪表盘、WEX 油价、中英、
 日夜、设置、Android Auto、浏览器）**+ 成都 SensusCarPlay 1.0.31-beta
-CarPlay 内核**（接收器/蓝牙程序原样保留、用其共享内存驱动；USB 有线
+CarPlay 内核**（接收器/蓝牙程序保留原名、用其共享内存驱动；0.4.49S 等长修补身份字段：CarPlay 内名称/图标改为 VolvoConnectS；USB 有线
 优先、找不到手机自动转无线；门窗未关横幅）**+ 沃尔沃智联车况模块**。
 成都内核没有 CarPlay 主题、仪表地图开关、指南针/限速/显示比例，
 相关开关已移除；声音增益/导航独立音量保留（宿主侧混音）。
 
 ## Install / 安装
 
-App ID **`0x000000F2`**, version code **16**, VBF letters **MY**
-(Homebrew offers 0.4.48S).
+App ID **`0x000000F2`**, version code **17**, VBF letters **MZ**
+(0.4.49S prerelease; Homebrew offers 0.4.48S, code 16, MY).
 **Uninstall Volvo Connect Full, the old Volvo Connect S (`0x000000F1`),
 the Chengdu SensusCarPlay app (`0x000000E9`) and any other CarPlay app
 first** — this build shares the Chengdu receiver's shared-memory/mutex
@@ -71,6 +78,40 @@ The nis057489-core version, **Volvo Connect Full**, lives in
 [caiyangbiao/VolvoConnectfull](https://github.com/caiyangbiao/VolvoConnectfull).
 
 ## Changelog / 变动日记
+
+### 0.4.49S — 2027-01-01 (UNTESTED prerelease / 未实车测试预发布)
+- On in-car-verified 0.4.48S (2020 XC90, IHU 3.2). CarPlay identity:
+  receiver/Bluetooth session name patched in place `SensusCarPlay` ->
+  `VolvoConnectS` (13 chars, the fixed field cannot hold the spaced
+  name) and the embedded OEM icon replaced by the Volvo Connect S icon
+  (same 4897-byte slot), so the CarPlay screen icon/label and iPhone
+  CarPlay settings show this app; no code bytes change
+  (`source/chengdu/PATCH-0.4.49S.txt`; an already-paired iPhone may cache
+  the old name/icon — forget the car and re-pair if so).
+  **Volvo Connect S Settings pill** in the CarPlay picture corner
+  (fullscreen + live tile/half-screen; corner scissored out of the video
+  plane like the anomaly banner strip, touch excluded there) opens
+  settings without unplugging, return button / 30 s auto-return as
+  before. Half-screen home: door-open warning dialog top-aligned and
+  centred (warning text + car-status top-view car image centred, amber
+  door/window lines), remaining range （剩余里程） and a Vehicle Status
+  entry. Chinese font unified Songti: subset Noto Serif SC Medium
+  (glyf, (0,3) cmap). The old shut wording is replaced by 关闭 everywhere.
+  Half/full home car image is now the XC90 facelift front (diagonal
+  grille, slim Thor's hammer; car-status model selection unchanged).
+  Bottom menu label texts removed, necessary labels 3 sizes smaller.
+  Diagnostics: kernel shown as version number (1.0.31-beta), credits
+  Lysview 2.0 / SensusCarPlay 1.0.21-beta (klusekP) / SensusCarPlay
+  1.0.31-beta (Chengdu csco11094995) / SensusLink PaiPai, releases link,
+  open-source note and disclaimer, EN/中文. Code 17, letters MZ.
+  **Not tested in a car; Homebrew stays on 0.4.48S.**
+  / CarPlay 内名称/图标改为 VolvoConnectS（等长修补）；画面角落
+  Volvo Connect S 设置入口（全屏+半屏，不拔线进设置）；半屏主页
+  车门未关警告弹窗（靠上居中、车况俯视图、琥珀色门窗线）+ 剩余里程
+  + 车况总览入口；中文统一宋体（Noto Serif SC 子集）；关闭用词统一；
+  半屏/全屏主页为 XC90 改款前脸；底部菜单文字去掉、必要文字小 3 号；
+  诊断页内核版本号+版权方/版本+链接+开源说明+免责。未实车测试，
+  Homebrew 仍为 0.4.48S。
 
 ### 0.4.48S — 2027-01-01 (in-car verified / 已实车验证)
 - On in-car-verified 0.4.47S (2020 XC90, IHU 3.2): anomaly overlay
