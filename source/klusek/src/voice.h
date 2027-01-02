@@ -128,13 +128,15 @@ static bool add(int i,int *mix,unsigned rate,int loud) {
     }
     return true;
 }
+static volatile int mediaGain=6,navGain=5,splitAudio=1;   // steps of 10%: 0 is 50%, 5 is 100%, 10 is 150% (CarPlay+ defaults: media 110%, nav 100%)
+static int gainOf(int step) { return 256*(50+step*10)/100; }
 static void fill(short *out,unsigned rate) {
     static int mix[Frames*2];
     memset(mix,0,sizeof mix);
-    add(1,mix,rate,256);
-    const int low=area->sound[0].kind==1 ? 90 : 256;      // music is softer while somebody speaks
+    add(1,mix,rate,gainOf(navGain));                       // directions, on their own gain in every output path (all of them fill here)
+    const int low=area->sound[0].kind==1 ? (splitAudio ? 72 : 90) : 256;   // music is softer while somebody speaks; more so with split audio
     if(voiceNow()) level=level>low+16 ? level-16 : low; else level=level<252 ? level+4 : 256;
-    add(0,mix,rate,level);
+    add(0,mix,rate,area->sound[0].kind==1 ? level*gainOf(mediaGain)/256 : level);   // media gain; speech and calls stay as they were
     for(unsigned i=0;i<part*2;i++) out[i]=(short)(mix[i]>32767 ? 32767 : mix[i]<-32768 ? -32768 : mix[i]);
 }
 // ---- playing
