@@ -1,4 +1,15 @@
-# Upstream commits merged (2026-12-31) — Volvo Connect S 0.4.1S, local build only
-Zephyre195/lysviewv2.0 811669f  # Lysview shell (via Volvo Connect Full 0.4.1, byte-identical QML)
+# Upstream pins (2027-01-01) — Volvo Connect S 0.4.45S, Chengdu core, UNTESTED, local only, not published
+# 0.4.45S: same pins as in-car-working 0.4.44S; changes are host/QML only (watchdog, perf, overlay, spacing)
+Zephyre195/lysviewv2.0 811669f  # Lysview main/navigation interface (via Volvo Connect Full 0.4.1)
 nis057489/Sensus_Fullscreen_Carplay a12ed15  # Full 0.4.1 merge base (shell/WEX/EN-中文/day-night); nis CarPlay core NOT used in S
-klusekP/SensusCarPlay-Source 2f72a7c  # SensusCarPlay 1.0.20-beta receiver core (GPL-3.0, based on LIVI by Lasse Heitgres)
+csco11094995/sensuscarplay-chengdu-homebrew  # Chengdu SensusCarPlay 1.0.31-beta, Homebrew source only (no source code, no releases/tags; created 2027-01-01)
+#   catalog: SensusCarPlay 1.0.31-beta, versionCode 85, ID 0x000000E9, IHU 3.2, author SensusPlay
+#   package 0x000000E9-1.0.31-beta.zip sha256 da817674abf60741955f5246cf7158a798bbdbd101d1e04b0f74ba4a3d26207e
+#   SensusCarPlayReceiver.exe 409600 sha256 67dcab81b8337a10f915442532635b1a14d9f6b053a67ef05ea69c1dfd233d8a (shipped verbatim, src/chengdu/)
+#   SensusCarPlayBluetooth.exe 49152 sha256 79dd2e4c2fd8352092ac1f63f39306b61bd03c09364354d0c238707e528d51e1 (shipped verbatim, src/chengdu/)
+#   SensusCarPlay.exe (Chengdu view host) NOT shipped: LysviewFull.exe + klusek/adapter.cpp drive the receiver instead
+#   receiver/Bluetooth report "SensusCarPlay 1.0.20-beta" internally; shared area SensusCarPlayArea30 (1.0.20-era layout)
+klusekP/SensusCarPlay-Source 2f72a7c  # SensusCarPlay 1.0.20-beta source, the receiver protocol/host headers this adapter speaks (GPL-3.0, based on LIVI by Lasse Heitgres)
+#   NOTE: klusekP 1.0.21-beta (f1b470d, used in the previous local 0.4.44S) is NOT the core here;
+#   its theme/OpenSettings/compass-limit-scale features are absent from the Chengdu receiver and removed from the UI.
+# PaiPai SensusLink （沃尔沃智联） car-status module, GPL-3.0 (vendored in the 0.5.1S-beta3 base tree)
