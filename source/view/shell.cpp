@@ -253,6 +253,8 @@ public:
     else if (what == 38) carplay_auto_wireless_set(v); /* Chengdu: USB first, auto wireless */
     else if (what == 39) carplay_old_music_set(v);     /* Chengdu: old music output */
     else if (what == 46) carplay_touch_cal_set(v);     /* touch calibration y offset */
+    else if (what == 47) { carplay_settings_set(v); show(); }  /* settings over a running CarPlay: hide picture, keep session */
+    else if (what == 48) carplay_banner_set(v);        /* anomaly banner strip height */
     else if (what == 8) { car_normal(); beats = 0; }
     else if (what == 20 && v >= 0 && v <= 2) look_set(v);
     else if (what == 22 && v >= 0) accent_set(v);
