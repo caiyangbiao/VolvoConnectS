@@ -1,0 +1,33 @@
+Volvo Connect S 0.4.49S identity patch to the Chengdu binaries
+================================================================
+The Chengdu receiver/Bluetooth programs were shipped verbatim through
+0.4.48S. In 0.4.49S exactly two in-place, same-length identity fields are
+patched so CarPlay shows this app instead of "SensusCarPlay"; no code
+bytes change, file sizes are unchanged, there is no PE checksum or
+Authenticode signature to break, and nothing in the host/adapter checks
+a hash of these files (the only checksum in the adapter is of the
+radio's own DiPO.exe). Originals and hashes are in UPSTREAM.lock.
+
+1. Session identity name (receiver file offset 0x4ce30, Bluetooth
+   0x7421): the 13-char string "SensusCarPlay" -> "VolvoConnectS"
+   (same length; "Volvo Connect S" with spaces is 15 chars and does not
+   fit the fixed field). This is the name the receiver sends the iPhone
+   as model/manufacturer/name and oemIconLabel (klusekP session.h Name),
+   so it is the label under the icon on the CarPlay screen and the car
+   name in iPhone CarPlay settings. Longer names inside the binaries
+   (SensusCarPlayReceiver.exe, SensusCarPlayArea30, SensusCarPlay-off
+   rescue file, log lines) are deliberately untouched.
+2. OEM icon (receiver file offset 0x4cf40, 4897 bytes): the embedded
+   120x120 PNG (klusekP CarIcon, blue arrow) replaced by the Volvo
+   Connect S icon (art/icon.png, resized 120x120, 256-colour quantized,
+   padded with a PNG tEXt chunk to exactly 4897 bytes so the compiled-in
+   size field stays correct).
+
+Patched hashes (0.4.49S):
+  SensusCarPlayReceiver.exe  409600  sha256 61fa21bab9ef110f3dfa1e59dd7a360ac37e6d3f05e3753e1aafbe1c50518cbf
+  SensusCarPlayBluetooth.exe  49152  sha256 ad0137e4c52f59a7be84b667e5341ef2e010a7623acf974aada59b556d5d175f
+Verbatim upstream hashes are recorded in UPSTREAM.lock.
+
+Known limitation: an iPhone that already paired may cache the old name/
+icon for this car; if it still shows SensusCarPlay, forget the car in
+iPhone Settings > General > CarPlay and pair again. UNTESTED in a car.
