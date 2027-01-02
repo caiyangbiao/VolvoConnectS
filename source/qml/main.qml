@@ -247,13 +247,130 @@ Item {
                 visible: !plane.full || plane.page === "home"
                 Behavior on x { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
                 Behavior on y { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
-                x: !plane.full ? 352 : side ? 242 : 54; y: !plane.full ? 0 : side ? 75 : 128
-                width: !plane.full ? 396 : side ? 595 : 640; height: width * 450 / 640
-                Image { objectName: "frontCar"; anchors.fill: parent; visible: own.status !== Image.Ready; source: "front-xc90-facelift" + theme.end }   // 0.4.49S: XC90 facelift front on half/full home; model selection stays on the car-status page
-                Image { id: own; objectName: "own"; anchors.fill: parent; cache: false; source: plane.picture ? "../../data/car" + theme.end : "" }
+                // Full home: moved up and shrunk (640x450 at y128 -> 540x380
+                // at y84, bottom 464) so the vehicle image no longer covers
+                // the CarPlay prompt note above the tiles (its top is 508
+                // for one line, 474 for two).
+                x: !plane.full ? 352 : side ? 242 : 104; y: !plane.full ? 0 : side ? 75 : 84
+                width: !plane.full ? 396 : side ? 595 : 540; height: width * 450 / 640
+                // 0.4.49S rebuild: XC90 front PHOTO-style image (rendered,
+                // art/front-xc90-photo.py) day/night on half/full home by
+                // default; model selection stays on the car-status page.
+                // When an alarm/anomaly is present this top-right (half) /
+                // home vehicle image is REPLACED by the car-status top-view
+                // image with the door/window amber lines (same positions as
+                // Car.qml). The warning TEXT is not on this image in
+                // half-screen (it sits below "iPhone 已连接", see halfWarnText);
+                // on the full home page it overlays the top of this image,
+                // top-aligned and centred (see homeWarn).
+                Image { objectName: "frontCar"; anchors.fill: parent; visible: own.status !== Image.Ready && carPage.anomaly === ""; source: "front-xc90-photo" + theme.end }
+                Image { id: own; objectName: "own"; anchors.fill: parent; cache: false; visible: carPage.anomaly === ""; source: plane.picture ? "../../data/car" + theme.end : "" }
+                Item {
+                    id: warnCar
+                    objectName: "halfWarn"
+                    anchors.fill: parent
+                    visible: carPage.anomaly !== ""
+                    property real carH: height
+                    property var aspects: [0.4422, 0.4516, 0.4734, 0.4156, 0.4375, 0.4203, 0.45, 0.4328, 0.4778]
+                    property real carW: carH * aspects[plane.carModel]
+                    Item {
+                        id: warnTop
+                        objectName: "warnTopView"
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 0
+                        width: warnCar.carW; height: warnCar.carH
+                        Image { anchors.fill: parent; fillMode: Image.Stretch; smooth: true
+                                source: "top-" + plane.carModels[plane.carModel].toLowerCase() + (theme.day ? "-white.png" : "-black.png") }
+                        Repeater {   // open doors, amber lines at the door places
+                            model: 4
+                            Rectangle {
+                                property bool isLeft: index % 2 === 0
+                                property bool front: index < 2
+                                visible: (carPage.anomalyMask & (1 << index)) !== 0
+                                x: isLeft ? -4 : warnTop.width - 1
+                                y: warnTop.height * (front ? 0.38 : 0.555)
+                                width: 5; height: warnTop.height * (front ? 0.17 : 0.16); radius: 2
+                                color: "#ffb454"
+                                rotation: isLeft ? 55 : -55
+                                transformOrigin: isLeft ? Item.TopLeft : Item.TopRight
+                            }
+                        }
+                        Repeater {   // open windows, amber lines at the window places
+                            model: 4
+                            Rectangle {
+                                property bool isLeft: index % 2 === 0
+                                property bool front: index < 2
+                                visible: (carPage.anomalyMask & (1 << (5 + index))) !== 0
+                                x: isLeft ? warnTop.width * 0.20 : warnTop.width * 0.80 - 5
+                                y: warnTop.height * (front ? 0.405 : 0.56)
+                                width: 5; height: warnTop.height * (front ? 0.125 : 0.115); radius: 2
+                                color: "#ffb454"
+                            }
+                        }
+                        Rectangle {   // sunroof open
+                            visible: (carPage.anomalyMask & (1 << 9)) !== 0
+                            x: warnTop.width * 0.22; width: warnTop.width * 0.56
+                            y: warnTop.height * 0.42; height: warnTop.height * 0.18
+                            color: "transparent"; border.width: 4; border.color: "#ffb454"; radius: 8
+                        }
+                        Rectangle {   // tailgate open
+                            visible: (carPage.anomalyMask & (1 << 4)) !== 0
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: warnTop.height - 14; width: warnTop.width * 0.8; height: 6; radius: 3
+                            color: "#ffb454"
+                        }
+                    }
+                    // No warning text strip on the top-view image: in
+                    // half-screen the text sits below "iPhone 已连接" on the
+                    // left (halfWarnText); on the full home page it overlays
+                    // the top of this image (homeWarn, in pages).
+                    Item {   // amber lines over the top-view image
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 0
+                        width: warnCar.carW; height: warnCar.carH
+                        Repeater {
+                            model: 4
+                            Rectangle {
+                                property bool isLeft: index % 2 === 0
+                                property bool front: index < 2
+                                visible: (carPage.anomalyMask & (1 << index)) !== 0
+                                x: isLeft ? -4 : parent.width - 1
+                                y: parent.height * (front ? 0.38 : 0.555)
+                                width: 6; height: parent.height * (front ? 0.17 : 0.16); radius: 3
+                                color: "#ffb454"
+                                rotation: isLeft ? 55 : -55
+                                transformOrigin: isLeft ? Item.TopLeft : Item.TopRight
+                            }
+                        }
+                        Repeater {
+                            model: 4
+                            Rectangle {
+                                property bool isLeft: index % 2 === 0
+                                property bool front: index < 2
+                                visible: (carPage.anomalyMask & (1 << (5 + index))) !== 0
+                                x: isLeft ? parent.width * 0.20 : parent.width * 0.80 - 6
+                                y: parent.height * (front ? 0.405 : 0.56)
+                                width: 6; height: parent.height * (front ? 0.125 : 0.115); radius: 3
+                                color: "#ffb454"
+                            }
+                        }
+                        Rectangle {
+                            visible: (carPage.anomalyMask & (1 << 9)) !== 0
+                            x: parent.width * 0.22; width: parent.width * 0.56
+                            y: parent.height * 0.42; height: parent.height * 0.18
+                            color: "transparent"; border.width: 4; border.color: "#ffb454"; radius: 8
+                        }
+                        Rectangle {
+                            visible: (carPage.anomalyMask & (1 << 4)) !== 0
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height - 14; width: parent.width * 0.8; height: 6; radius: 3
+                            color: "#ffb454"
+                        }
+                    }
+                    MouseArea { anchors.fill: parent
+                                onClicked: { plane.page = "car"; if (!plane.full) plane.fullScreenAsked() } }
+                }
             }
 
-            Image { id: lamps; objectName: "lamps"; anchors.fill: vehicle; visible: vehicle.visible && opacity > 0; opacity: 0; source: "lamps.png" }
+            Image { id: lamps; objectName: "lamps"; anchors.fill: vehicle; visible: vehicle.visible && opacity > 0 && carPage.anomaly === ""; opacity: 0; source: "lamps.png" }
 
             Item {
             id: pages
@@ -263,10 +380,47 @@ Item {
             Row {                                       // how the car stands
                 objectName: "status"
                 anchors.horizontalCenter: parent.horizontalCenter; y: 36; spacing: 10
-                visible: plane.full && plane.page === "home"
+                // With a warning present this top "全部关闭" area is replaced
+                // by homeWarn below (orange, over the vehicle image).
+                visible: plane.full && plane.page === "home" && carPage.anomaly === ""
                 Rectangle { width: 10; height: 10; radius: 5; visible: carPage.known; color: carPage.wrong ? theme.warn : theme.good; anchors.verticalCenter: parent.verticalCenter }
                 Text { font.family: plane.fontFamily; objectName: "date"; text: carPage.summary || Qt.formatDate(plane.now, plane.lang === "zh" ? "M月d日 dddd" : "dddd, MMMM d"); color: theme.text2; font.pixelSize: 24 }
             }
+            // Full-home positional warnings (0.4.49S): NOT overlaid on the
+            // top-view image. Left-side warnings left-aligned in the blank
+            // below the weather tile, right-side right-aligned below the
+            // fuel tile; sunroof label inside the sunroof box, trunk label
+            // at the tailgate position.
+            Text { font.family: plane.fontFamily; objectName: "homeWarnLeft"
+                   x: 24; y: 170; width: 252
+                   visible: plane.full && plane.page === "home" && carPage.warnLeft !== ""
+                   horizontalAlignment: Text.AlignLeft; wrapMode: Text.WordWrap
+                   text: carPage.warnLeft
+                   color: theme.day ? "#c25e00" : "#ffa028"
+                   font.pixelSize: 22; font.weight: Font.Bold; lineHeight: 1.25 }
+            Text { font.family: plane.fontFamily; objectName: "homeWarnRight"
+                   x: parent.width - 24 - 252; y: 170; width: 252
+                   visible: plane.full && plane.page === "home" && carPage.warnRight !== ""
+                   horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap
+                   text: carPage.warnRight
+                   color: theme.day ? "#c25e00" : "#ffa028"
+                   font.pixelSize: 22; font.weight: Font.Bold; lineHeight: 1.25 }
+            Text { font.family: plane.fontFamily; objectName: "homeWarnSunroof"
+                   anchors.horizontalCenter: parent.horizontalCenter
+                   y: vehicle.y + vehicle.height * 0.42 + 18   // inside the sunroof box
+                   visible: plane.full && plane.page === "home" && carPage.warnSunroof !== ""
+                   horizontalAlignment: Text.AlignHCenter
+                   text: carPage.warnSunroof
+                   color: theme.day ? "#c25e00" : "#ffa028"
+                   font.pixelSize: 22; font.weight: Font.Bold }
+            Text { font.family: plane.fontFamily; objectName: "homeWarnTrunk"
+                   anchors.horizontalCenter: parent.horizontalCenter
+                   y: vehicle.y + vehicle.height - 18 - height // above the tailgate line (line top = vehicle bottom - 14), text bottom 4px clear of it
+                   visible: plane.full && plane.page === "home" && carPage.warnTrunk !== ""
+                   horizontalAlignment: Text.AlignHCenter
+                   text: carPage.warnTrunk
+                   color: theme.day ? "#c25e00" : "#ffa028"
+                   font.pixelSize: 22; font.weight: Font.Bold }
             Round { objectName: "setupKey"; x: parent.width - 21 - width; y: 15; bare: true; visible: plane.full && plane.page === "home"; name: plane.tr("Settings", "设置"); picture: "setup"; onTapped: plane.openSettings() }
             Round { objectName: "back"; x: 14; y: 14; bare: true; visible: plane.full && plane.page !== "home" && plane.page !== "web"; name: plane.tr("Dashboard", "主页"); picture: "back"; onTapped: { plane.command(47, 0); plane.page = plane.page === "town" ? plane.townFor : "home" } }
             Text { font.family: plane.fontFamily;
@@ -331,7 +485,11 @@ Item {
                     Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 72; visible: carPage.reach > 0; text: plane.tr("to empty", "剩余里程"); color: theme.text2; font.pixelSize: 20 }
                     Text { font.family: plane.fontFamily; x: 30; y: 32; visible: carPage.reach <= 0; text: plane.tr("Vehicle Status", "车况总览"); color: theme.text; font.pixelSize: 34 }
                     Text { font.family: plane.fontFamily; x: 30; y: 80; visible: carPage.reach <= 0; text: carPage.there ? plane.tr("Doors, windows, tyres", "门窗胎压 14 路") : plane.tr("No word yet", "暂无信息"); color: theme.text2; font.pixelSize: 20 }
-                    Text { font.family: plane.fontFamily; x: 30; y: 106; visible: carPage.known; text: carPage.statusLine; color: carPage.wrong ? theme.warn : theme.good; font.pixelSize: 17 }
+                    // Remaining-range tile: never "全部关闭" here (that lives
+                    // in the top status area only); other states still show.
+                    Text { font.family: plane.fontFamily; objectName: "rangeStatus"; x: 30; y: 106
+                           visible: carPage.known && carPage.statusLine !== "全部关闭" && carPage.statusLine !== "All shut"
+                           text: carPage.statusLine; color: carPage.wrong ? theme.warn : theme.good; font.pixelSize: 17 }
                     Image { x: 296; y: 57; width: 26; height: 26; opacity: .6; source: "forward" + theme.end }
                     MouseArea { id: carPress; anchors.fill: parent; onClicked: plane.page = "car" }
                 }
@@ -467,6 +625,10 @@ Item {
                 property bool wrong: carLoader.item ? carLoader.item.wrong : false
                 property string alarm: carLoader.item ? carLoader.item.alarm : ""
                 property string anomaly: carLoader.item ? carLoader.item.anomaly : ""
+                property string warnLeft: carLoader.item ? carLoader.item.warnLeft : ""
+                property string warnRight: carLoader.item ? carLoader.item.warnRight : ""
+                property string warnSunroof: carLoader.item ? carLoader.item.warnSunroof : ""
+                property string warnTrunk: carLoader.item ? carLoader.item.warnTrunk : ""
                 property int anomalyMask: carLoader.item ? carLoader.item.anomalyMask : 0
                 property string summary: carLoader.item ? carLoader.item.summary : ""
                 property string statusLine: carLoader.item ? carLoader.item.statusLine : ""
@@ -519,109 +681,35 @@ Item {
                 onLeaveAsked: plane.page = "home"
             }
             Text { font.family: plane.fontFamily;
-                x: 40; y: 116; width: 330; visible: !plane.full
+                id: halfStatus; objectName: "halfStatus"
+                x: 40; y: 116; width: 400; visible: !plane.full
                 color: theme.text2; font.pixelSize: 28; wrapMode: Text.WordWrap
                 text: plane.car === 2 ? plane.tr("The iPhone is connected.", "iPhone 已连接。") : plane.car < 0 ? plane.tr("This car's CarPlay cannot be used.", "此车的 CarPlay 不可用。") : plane.androidStage === 6 ? plane.tr("Android Auto is connected.", "Android Auto 已连接。") : plane.tr("Connect the iPhone for CarPlay.", "连接 iPhone 使用 CarPlay。")
             }
-            // 0.4.49S half-screen home: remaining range + car-status entry
-            Row {
-                objectName: "halfHome"
-                x: 40; spacing: 18
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 112
-                visible: !plane.full
-                Text { font.family: plane.fontFamily; objectName: "halfRange"
-                       anchors.verticalCenter: parent.verticalCenter
-                       visible: carPage.reach > 0
-                       text: plane.tr("Range ", "剩余里程 ") + carPage.reach + " " + carPage.far
-                       color: theme.text; font.pixelSize: 28; font.weight: Font.Bold }
-                Rectangle {
-                    objectName: "halfCarEntry"
-                    width: 240; height: 56; radius: 28
-                    color: halfCarPress.pressed ? theme.line : theme.card
-                    Text { font.family: plane.fontFamily; anchors.centerIn: parent
-                           text: plane.tr("Vehicle Status", "车况总览"); color: theme.text; font.pixelSize: 22 }
-                    MouseArea { id: halfCarPress; anchors.fill: parent
-                                onClicked: { plane.page = "car"; plane.fullScreenAsked() } }
-                }
-            }
-            // 0.4.49S half-screen door-open warning: top-aligned centred
-            // dialog, warning text + the car-status page's top-view car
-            // image centred, door/window diagram in amber lines (same
-            // positions as Car.qml: doors bits0-3, windows bits5-8,
-            // tailgate bit4, sunroof bit9).
-            Rectangle {
-                objectName: "halfWarn"
-                z: 40
+            Text { font.family: plane.fontFamily;   // half-screen warning: below "iPhone 已连接"
+                id: halfWarnText; objectName: "halfWarnText"
+                x: 40; y: halfStatus.y + halfStatus.height + 10; width: 334   // box no wider than half the screen
                 visible: !plane.full && carPage.anomaly !== ""
-                anchors.horizontalCenter: parent.horizontalCenter; y: 8
-                width: Math.min(560, parent.width - 32); height: 232; radius: 28
-                color: theme.day ? "#f2ffffff" : "#f21c1f24"
-                border.width: 2; border.color: "#ffb454"
-                Text { font.family: plane.fontFamily; objectName: "halfWarnText"
-                       anchors.horizontalCenter: parent.horizontalCenter; y: 12
-                       width: parent.width - 40; horizontalAlignment: Text.AlignHCenter
-                       wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
-                       text: carPage.anomaly
-                       color: theme.day ? "#d96c00" : "#ffa028"
-                       font.pixelSize: 20; font.weight: Font.Bold; lineHeight: 1.15 }
-                Item {
-                    id: halfCar
-                    anchors.horizontalCenter: parent.horizontalCenter; y: 120
-                    property real carH: 104
-                    property var aspects: [0.4422, 0.4516, 0.4734, 0.4156, 0.4375, 0.4203, 0.45, 0.4328, 0.4778]
-                    property real carW: carH * aspects[plane.carModel]
-                    width: carW; height: carH
-                    Image { anchors.fill: parent; fillMode: Image.Stretch; smooth: true
-                            source: "top-" + plane.carModels[plane.carModel].toLowerCase() + (theme.day ? "-white.png" : "-black.png") }
-                    Repeater {   // open doors, amber lines at the door places
-                        model: 4
-                        Rectangle {
-                            property bool isLeft: index % 2 === 0
-                            property bool front: index < 2
-                            visible: (carPage.anomalyMask & (1 << index)) !== 0
-                            x: isLeft ? -4 : halfCar.carW - 1
-                            y: halfCar.carH * (front ? 0.38 : 0.555)
-                            width: 5; height: halfCar.carH * (front ? 0.17 : 0.16); radius: 2
-                            color: "#ffb454"
-                            rotation: isLeft ? 55 : -55
-                            transformOrigin: isLeft ? Item.TopLeft : Item.TopRight
-                        }
-                    }
-                    Repeater {   // open windows, amber lines at the window places
-                        model: 4
-                        Rectangle {
-                            property bool isLeft: index % 2 === 0
-                            property bool front: index < 2
-                            visible: (carPage.anomalyMask & (1 << (5 + index))) !== 0
-                            x: isLeft ? halfCar.carW * 0.20 : halfCar.carW * 0.80 - 5
-                            y: halfCar.carH * (front ? 0.405 : 0.56)
-                            width: 5; height: halfCar.carH * (front ? 0.125 : 0.115); radius: 2
-                            color: "#ffb454"
-                        }
-                    }
-                    Rectangle {   // sunroof open
-                        visible: (carPage.anomalyMask & (1 << 9)) !== 0
-                        x: halfCar.carW * 0.22; width: halfCar.carW * 0.56
-                        y: halfCar.carH * 0.42; height: halfCar.carH * 0.18
-                        color: "transparent"; border.width: 4; border.color: "#ffb454"; radius: 8
-                    }
-                    Rectangle {   // tailgate open
-                        visible: (carPage.anomalyMask & (1 << 4)) !== 0
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: halfCar.carH - 14; width: halfCar.carW * 0.8; height: 6; radius: 3
-                        color: "#ffb454"
-                    }
-                }
-                MouseArea { anchors.fill: parent
-                            onClicked: { plane.page = "car"; plane.fullScreenAsked() } }
+                wrapMode: Text.WordWrap; maximumLineCount: 6; elide: Text.ElideRight
+                text: carPage.anomaly.split("\n").join(plane.lang === "zh" ? "，" : ", ")   // comma-separated, wraps when full
+                color: theme.day ? "#c25e00" : "#ffa028"
+                font.pixelSize: 21; font.weight: Font.Bold; lineHeight: 1.12
             }
             Row {
                 id: keys
                 x: 24; spacing: 12
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
                 Key { objectName: "newGame"; visible: plane.full && plane.page === "game"; width: box.width - 48; label: plane.tr("New game", "新游戏"); strong: game.won; onTapped: game.begin() }
-                Key { objectName: "open"; visible: !plane.full; width: box.width - 48 - 228; label: plane.tr("Open full view", "打开全屏"); strong: true; onTapped: plane.fullScreenAsked() }
-                Key { objectName: "tileSettings"; visible: !plane.full; width: 216; label: plane.tr("Settings", "设置"); onTapped: { plane.openSettings(); plane.fullScreenAsked() } }
+                // Half-screen row: 打开全屏 leftmost taking half the row
+                // width, 剩余里程 middle-right, 设置 rightmost. Tapping the
+                // range button (or Vehicle Status when no range is known)
+                // opens the car-status page.
+                Key { objectName: "open"; visible: !plane.full; width: (box.width - 48) / 2; label: plane.tr("Open full view", "打开全屏"); strong: true; onTapped: plane.fullScreenAsked() }
+                Key { objectName: "halfRange"; visible: !plane.full; width: box.width - 48 - (box.width - 48) / 2 - 12 - 132 - 12; fontSize: 22
+                      label: carPage.reach > 0 ? plane.tr("Range ", "剩余里程 ") + carPage.reach + " " + carPage.far
+                                               : plane.tr("Vehicle Status", "车况总览")
+                      onTapped: { plane.page = "car"; plane.fullScreenAsked() } }
+                Key { objectName: "tileSettings"; visible: !plane.full; width: 132; label: plane.tr("Settings", "设置"); onTapped: { plane.openSettings(); plane.fullScreenAsked() } }
             }
             }
 
