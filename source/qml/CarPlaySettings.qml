@@ -189,7 +189,7 @@ Item {
     Panel {                                     // 测试与诊断
         y: 68; visible: plane.carplayPage === 3
         Item {
-            width: parent.width; height: 150
+            width: parent.width; height: 140
             Grid {
                 columns: 3; spacing: 8; y: 8
                 Repeater {
@@ -198,9 +198,9 @@ Item {
                             [plane.tr("Driver display", "仪表地图"), plane.dim > 2, plane.dim > 2 ? plane.tr("Live", "实时") : plane.dim === 0 ? plane.tr("Off", "关闭") : plane.tr("Waiting", "等待中")],
                             [plane.tr("Two fingers", "双指缩放"), plane.pinch > 0, plane.pinch > 0 ? plane.tr("On", "开启") : plane.pinch === 0 ? plane.tr("Waiting", "等待中") : plane.tr("Off", "关闭")],
                             [plane.tr("Sound route", "声音通道"), plane.route > 0, plane.route > 0 ? plane.tr("CarPlay", "CarPlay") : plane.tr("Car", "车机")],
-                            [plane.tr("Core", "内核"), true, plane.blue === 1 ? plane.tr("Chengdu · wireless", "1.0.31 · 无线") : plane.tr("Chengdu 1.0.31", "1.0.31")]]
+                            [plane.tr("Kernel", "内核"), true, plane.blue === 1 ? "1.0.31-beta · " + plane.tr("wireless", "无线") : "1.0.31-beta"]]   // 0.4.49S: kernel as version number
                     Rectangle {
-                        width: (640 - 16) / 3; height: 64; radius: 18; color: theme.card
+                        width: (640 - 16) / 3; height: 60; radius: 18; color: theme.card
                         Rectangle { x: 14; y: 14; width: 10; height: 10; radius: 5
                                     color: modelData[1] ? theme.good : theme.warn }
                         Text { font.family: plane.fontFamily; x: 32; y: 6; text: modelData[0]
@@ -212,17 +212,17 @@ Item {
             }
             Rectangle { y: parent.height; width: parent.width; height: 1; color: theme.line; opacity: .6 }
         }
-        Stop { height: 72; name: plane.tr("Wireless test", "无线测试"); detail: cp.blueGuide()
+        Stop { height: 60; name: plane.tr("Wireless test", "无线测试"); detail: cp.blueGuide()
                action: plane.blue === 1 ? plane.tr("Stop test", "停止测试") : plane.tr("Start", "开始")
                onTapped: plane.command(27, plane.blue === 1 ? 0 : 1) }
-        Stop { height: 72; name: plane.tr("Save report to USB", "保存报告到 U 盘")
+        Stop { height: 60; name: plane.tr("Save report to USB", "保存报告到 U 盘")
                detail: plane.logsSaved === 4 ? plane.tr("Saving… do not remove the stick", "正在保存，请勿拔出 U 盘")
                      : plane.logsSaved === 1 ? plane.tr("Saved to the VolvoConnectS folder", "已保存到 VolvoConnectS 文件夹")
                      : plane.logsSaved === 2 ? plane.tr("No USB stick found", "未找到 U 盘")
                      : plane.logsSaved === 3 ? plane.tr("Save failed", "保存失败")
                      : plane.tr("Logs for diagnosis", "诊断日志")
                action: plane.tr("Save", "保存"); onTapped: plane.command(21, 1) }
-        Stop { height: 72; name: plane.tr("Copy communication programs", "复制通信组件到 U 盘")
+        Stop { height: 60; name: plane.tr("Copy communication programs", "复制通信组件到 U 盘")
                detail: plane.libraries === 1 ? plane.tr("Copying ", "正在复制 ") + plane.libDone + " / " + plane.libCount
                      : plane.libraries === 2 ? plane.tr("Done", "已完成")
                      : plane.libraries === 3 ? plane.tr("No USB stick found", "未找到 U 盘")
@@ -230,10 +230,10 @@ Item {
                      : plane.libraries === 4 ? plane.tr("Copy failed", "复制失败")
                      : plane.tr("For analysis; stop the receiver first", "供分析用；请先停止接收")
                action: plane.tr("Copy", "复制"); onTapped: plane.command(29, 1) }
-        Stop { height: 72; name: plane.tr("Test car-status overlay", "测试车况提示")
+        Stop { height: 60; name: plane.tr("Test car-status overlay", "测试车况提示")
                detail: plane.tr("Shows the anomaly overlay for 6 s; also over CarPlay", "显示异常提示 6s；CarPlay 全屏时也显示")
                action: plane.tr("Show", "显示"); onTapped: plane.overlayTest++ }
-        Stop { height: 72; name: plane.tr("Clear data", "清除数据"); last: true
+        Stop { height: 60; name: plane.tr("Clear data", "清除数据"); last: true
                detail: plane.wiped === 1 ? plane.tr("Data cleared", "数据已清除")
                      : plane.wiped === 2 ? plane.tr("Not fully cleared", "未完全清除")
                      : plane.wiped === 3 ? plane.tr("Stop the receiver first", "请先停止接收")
@@ -242,4 +242,16 @@ Item {
                action: cp.sure ? plane.tr("Delete?", "确认删除？") : plane.tr("Clear", "清除")
                onTapped: if (cp.sure) { cp.sure = 0; plane.command(28, 1) } else cp.sure = 1 }
     }
+    // 0.4.49S diagnostics footer: copyright parties + versions, project
+    // link, open-source note, simple disclaimer (EN/中文).
+    Text { font.family: plane.fontFamily; objectName: "diagCredits"
+           x: 40; y: 68 + 140 + 5 * 60 + 20; width: parent.width - 80
+           visible: plane.carplayPage === 3; wrapMode: Text.WordWrap; lineHeight: 1.25
+           color: theme.text2; font.pixelSize: 16
+           text: plane.tr("© Lysview 2.0 · SensusCarPlay 1.0.21-beta (klusekP) · SensusCarPlay 1.0.31-beta (Chengdu csco11094995) · SensusLink (PaiPai)\n"
+                          + "github.com/caiyangbiao/VolvoConnectS/releases/latest\n"
+                          + "Open source (GPL); source in the repository above. Unofficial software, not affiliated with Volvo or Apple; use at your own risk.",
+                          "© Lysview 2.0 · SensusCarPlay 1.0.21-beta（klusekP）· SensusCarPlay 1.0.31-beta（成都 csco11094995）· SensusLink 沃尔沃智联（PaiPai）\n"
+                          + "github.com/caiyangbiao/VolvoConnectS/releases/latest\n"
+                          + "开源软件（GPL），源码见上方仓库。非官方软件，与 Volvo、Apple 无关；使用风险自担。") }
 }
