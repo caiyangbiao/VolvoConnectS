@@ -1,4 +1,8 @@
-// Lysview - the dashboard with the car, the setup, a browser, a game, and the place for the phone's picture.
+// Volvo Connect S main interface: the Lysview dashboard/navigation shell and style only
+// (Zephyre195/lysviewv2.0). Modules behind it: CarPlay settings (CarPlaySettings.qml,
+// Chengdu SensusCarPlay 1.0.31-beta receiver) and the SensusLink vehicle-status
+// module (Car.qml, door/window banner included). Lysview's own car page and
+// CarPlay settings are removed; navigation is 主界面 -> CarPlay / 车况.
 //
 // The window covers all 768 x 1024 pixels, see-through; view/shell.cpp sets the properties below. 748 x 856 of it are the app's in
 // full view. view/screen.c draws the phone's picture over this page.
@@ -7,6 +11,7 @@ import QtQuick 2.0
 Item {
     id: plane
     width: 768; height: 1024
+    Component.onCompleted: console.log("[qml] main.qml loaded and completed")
 
     property int safeX: 0
     property int safeY: 0
@@ -52,21 +57,57 @@ Item {
     property var all: ({ android: [plane.tr("Android", "安卓"), "phone"], web: [plane.tr("Browser", "浏览器"), "web"], news: [plane.tr("News", "新闻"), "news"], wiki: [plane.tr("Wikipedia", "维基百科"), "wiki"], game: [plane.tr("Lights off", "关灯游戏"), "game"] })
     function wants(which) { return choices[which] !== "0" }          // 1 weather, 2 fuel, 3 the welcome
     function choose(which, value) {
-        var c = [apps.join(","), wants(1) ? 1 : 0, wants(2) ? 1 : 0, wants(3) ? 1 : 0, lang]
+        var c = [apps.join(","), wants(1) ? 1 : 0, wants(2) ? 1 : 0, wants(3) ? 1 : 0, lang, choices[5] || 0, choices[6] || 0]
         c[which] = value
         var s = c.join("|")
         command(45, 0); for (var i = 0; i < s.length; i++) command(45, s.charCodeAt(i)); command(45, -1)
         chosen = s
     }
     function flip(app) { choose(0, (apps.indexOf(app) < 0 ? apps.concat(app) : apps.filter(function (a) { return a !== app })).join(",")) }
-    property int tab: 0                           // of the settings: 0 look, 1 home, 2 the phone, 3 the car
+    property int tab: 0                           // of the settings: 0 look, 1 home (both main interface), 2 CarPlay module
     property int dim: 0
     property int dimRate: 0
     property int dimChip: 0
     property int route: 0
     property int pinch: 0
+    property int autoWireless: 0                  // USB first, auto wireless: off unless the owner turned it on (wireless can leave no picture)
+    property int touchDy: 0                       // touch calibration y offset, px (Settings > CarPlay > General)
+    property int oldMusic: 0                      // Chengdu: music the old way (data\music-old)
+    property int carplaySettings: 0               // 1: settings asked for from the CarPlay screen (its VolvoConnectS icon)
+    property int dimView: 0                       // driver display: 0 map + directions, 1 map only, 2 directions
+    property int dimSide: 0                       // directions: 0 auto, 1 left, 2 right, 3 top
+    property int dimSize: 0                       // resolution: 0 640x480, 1 720x540, 2 800x600
+    property int dimZoom: 5                       // 0..10, 5 standard
+    property int dimEta: 1
+    property int dimSong: 0                       // song under the map: 0 on change, 1 always, 3 never
+    property int carplayPage: 0                   // of the CarPlay settings: 0 general, 1 driver display, 2 sound, 3 diagnostics
+    property int autoStart: 0                     // start with the car (boot.h)
+    property int autoFailed: 0                    // 1 could not be changed, 2 turned itself off
+    property int autoOpen: 0                      // open CarPlay when the iPhone connects
+    property int tileVideo: 0                     // live picture in the home-screen tile
+    property int mediaGain: 6                     // gain steps of 10%: 0 is 50%, 10 is 150%
+    property int navGain: 5
+    property int splitAudio: 1                    // independent navigation volume
+    property int logsSaved: 0                     // report to USB: 1 done, 2 no stick, 3 failed, 4 saving
+    property int wiped: 0
+    property int blue: 0                          // wireless test: 1 running, 2 ended, 3 did not start
+    property int blueStep: 0
+    property int blueError: 0
+    property int hotspot: 0
+    property int knocks: 0
+    property int libraries: 0                     // copy communication programs to USB
+    property int libDone: 0
+    property int libCount: 0
+    property int expandAsked: 0                   // the phone asks for the whole screen (live tile dock)
+    property int tileShowing: 0                   // the live tile picture is on the screen
+    property int picX: 0
+    property int picY: 0
+    property int picW: 0
+    property int picH: 0
+    onExpandAskedChanged: if (expandAsked > 0 && !full) fullScreenAsked()
+    onCarplaySettingsChanged: if (carplaySettings) { carplayPage = 0; openTab(2) }
     property int lent: 0
-    property var tabs: [plane.tr("Look", "外观"), plane.tr("Home", "主页"), plane.tr("Phones", "手机"), plane.tr("Car", "车辆"), plane.tr("CarPlay", "CarPlay")]
+    property var tabs: [plane.tr("Look", "外观"), plane.tr("Home", "主页"), "CarPlay"]   // no Lysview phone/car tabs: CarPlay is the Chengdu-core module, the car is the 车况 module page
     function openTab(which) { tab = which; page = "setup" }
     property int pace: 220                        // ms that a page takes to come
     Theme { id: theme; accent: plane.accent < accents.length ? plane.accent : 0; day: plane.look === 1 || plane.look === 0 && carPage.day }
@@ -84,9 +125,10 @@ Item {
 
     property bool large: size === 1 || size === 2 // what is wanted
     property bool full: layoutState === 4
-    property bool showing: full && live === 2
+    property bool showing: full && live === 2 && !carplaySettings
     property date now: new Date()
-    Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: true; onTriggered: plane.now = new Date() }
+    // 0.4.45S perf: the clock does not tick under CarPlay fullscreen
+    Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: !plane.showing; onTriggered: plane.now = new Date() }
 
     property string page: "home"                  // what full view shows: "home" the dashboard, "setup", "game", "web", "car", "android" Android Auto's settings, "aa" its picture
     onPageChanged: {
@@ -99,7 +141,7 @@ Item {
     function offer() { if (fresh && full && !showing && (page === "home" || page === "android")) page = "aa" }
     onAndroidStageChanged: { fresh = androidStage === 6; offer(); if (androidStage !== 6 && page === "aa") page = "android" }
     onAndroidPictureChanged: if (!androidPicture && page === "aa") page = "android"      // left in the phone's own menu
-    onShowingChanged: if (showing) page = "home"
+    onShowingChanged: { if (showing) { page = "home"; if (plane.anomaly !== "") overlayAway.restart() } else plane.now = new Date() }
     function go(site) { page = "web"; browser.open(site) }
     onFullChanged: if (!full) { page = "home"; command(2, 0) } else if (!greeted) { greeted = true; if (wants(3)) greeting.restart(); offer() } else offer()      // so the app always opens on its dashboard
 
@@ -122,6 +164,18 @@ Item {
     property int told: 9000                       // ms
     Timer { id: away; interval: plane.told }
 
+    // 0.4.45S: car-status anomaly floating overlay over CarPlay fullscreen.
+    // Real 14-signal list from Car.qml (doors/windows/tailgate/sunroof/tyres),
+    // shown on change and on entering fullscreen, auto-dismissed, and with no
+    // MouseArea so touches pass straight through to CarPlay. overlayTest is
+    // the diagnostics trigger (Settings > CarPlay > Test & diagnostics).
+    property string anomaly: carPage.anomaly
+    onAnomalyChanged: if (anomaly !== "" && showing) overlayAway.restart()
+    property int overlayTest: 0
+    onOverlayTestChanged: if (overlayTest > 0) testAway.restart()
+    Timer { id: overlayAway; interval: plane.told }
+    Timer { id: testAway; interval: 6000 }
+
     property string why: live === -1 ? plane.tr("The car's CarPlay picture was not found.", "未找到车辆的 CarPlay 画面。") : live === -2 ? plane.tr("The car's CarPlay program did not answer.", "车辆的 CarPlay 程序无响应。")
                        : live === -3 ? plane.tr("The iPhone sent no picture.", "iPhone 未发送画面。") : live === -4 ? plane.tr("The car has no second video decoder free.", "车辆没有空闲的第二视频解码器。") : ""
     property string note: {                       // what the CarPlay tile has no room for
@@ -136,14 +190,6 @@ Item {
     property bool waiting: false                  // CarPlay was tapped before the iPhone was there
     onCarChanged: if (car !== 1) waiting = false
 
-    property string next: {
-        if (car < 0) return plane.tr("Nothing was changed. CarPlay goes on as the car has it.", "未做更改，CarPlay 保持原车方式。")
-        if (live < 0) return plane.tr("If it stays like this, unplug the iPhone and connect it again.", "如果一直这样，拔下 iPhone 再重新连接。")
-        if (size === 1) return plane.tr("Leave Volvo Connect S open, unplug the iPhone and connect it again. Then it has the full size.", "保持 Volvo Connect S 打开，拔下 iPhone 再连接，即可全屏。")
-        if (size === 3) return plane.tr("Leave Volvo Connect S open, unplug the iPhone and connect it again. Then it has the car's own size.", "保持 Volvo Connect S 打开，拔下 iPhone 再连接，恢复原车大小。")
-        if (size === 2) return plane.tr("Use CarPlay only in Volvo Connect S now. The car's own CarPlay view can stay black until you choose the car's size and connect the iPhone again.", "现在只在 Volvo Connect S 里用 CarPlay。原车 CarPlay 界面可能黑屏，直到你选回原车大小并重新连接 iPhone。")
-        return plane.tr("Full size is remembered and set each time Volvo Connect S starts, until you choose the car's size.", "全屏会被记住，每次启动 Volvo Connect S 自动设置，直到你选回原车大小。")
-    }
 
     Rectangle {
         id: box
@@ -161,8 +207,8 @@ Item {
             Item {                                      // the car
                 id: vehicle
                 objectName: "vehicle"
-                property bool side: plane.page === "car"
-                visible: !plane.full || plane.page === "home" || side
+                property bool side: false
+                visible: !plane.full || plane.page === "home"
                 Behavior on x { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
                 Behavior on y { enabled: plane.full; NumberAnimation { duration: plane.pace * 1.5; easing.type: Easing.OutCubic } }
                 x: !plane.full ? 352 : side ? 242 : 54; y: !plane.full ? 0 : side ? 75 : 128
@@ -190,7 +236,7 @@ Item {
             Text { font.family: plane.fontFamily;
                 objectName: "heading"
                 x: 92; y: 32; visible: plane.full && text !== ""
-                text: ({ "setup": plane.tr("Settings", "设置"), "android": "Android Auto", "aa": "Android Auto", "game": plane.tr("Lights off", "关灯游戏"), "weather": plane.tr("Weather", "天气"), "fuel": plane.tr("Fuel prices", "油价"), "town": plane.tr("Your town", "你的城市") })[plane.page] || ""
+                text: ({ "setup": plane.tr("Settings", "设置"), "android": "Android Auto", "aa": "Android Auto", "game": plane.tr("Lights off", "关灯游戏"), "weather": plane.tr("Weather", "天气"), "fuel": plane.tr("Fuel prices", "油价"), "town": plane.tr("Your town", "你的城市"), "car": plane.tr("Vehicle Status", "车况总览") })[plane.page] || ""
                 color: theme.text; font.pixelSize: 30
             }
             Text { font.family: plane.fontFamily; objectName: "dateSmall"; x: parent.width - width - 36; y: 38; visible: plane.full && plane.page !== "home" && plane.page !== "web"; text: Qt.formatTime(plane.now, "h:mm AP"); color: theme.text2; font.pixelSize: 24 }
@@ -246,8 +292,9 @@ Item {
                     Text { font.family: plane.fontFamily; id: miles; objectName: "miles"; x: 30; anchors.verticalCenter: parent.verticalCenter; visible: carPage.reach > 0; text: carPage.reach; color: theme.text; font.pixelSize: carPage.reach > 999 ? 60 : 80; font.weight: Font.Light }
                     Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 36; visible: carPage.reach > 0; text: carPage.far; color: theme.text; font.pixelSize: 28 }
                     Text { font.family: plane.fontFamily; x: miles.x + miles.width + 12; y: 72; visible: carPage.reach > 0; text: plane.tr("to empty", "续航"); color: theme.text2; font.pixelSize: 23 }
-                    Text { font.family: plane.fontFamily; x: 30; y: 32; visible: carPage.reach <= 0; text: plane.tr("The car", "车辆"); color: theme.text; font.pixelSize: 34 }
-                    Text { font.family: plane.fontFamily; x: 30; y: 80; visible: carPage.reach <= 0; text: carPage.there ? plane.tr("Doors and tyres", "车门和轮胎") : plane.tr("No word yet", "暂无信息"); color: theme.text2; font.pixelSize: 23 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 32; visible: carPage.reach <= 0; text: plane.tr("Vehicle Status", "车况总览"); color: theme.text; font.pixelSize: 34 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 80; visible: carPage.reach <= 0; text: carPage.there ? plane.tr("Doors, windows, tyres", "门窗胎压 14 路") : plane.tr("No word yet", "暂无信息"); color: theme.text2; font.pixelSize: 23 }
+                    Text { font.family: plane.fontFamily; x: 30; y: 106; visible: carPage.known; text: carPage.statusLine; color: carPage.wrong ? theme.warn : theme.good; font.pixelSize: 20 }
                     Image { x: 296; y: 57; width: 26; height: 26; opacity: .6; source: "forward" + theme.end }
                     MouseArea { id: carPress; anchors.fill: parent; onClicked: plane.page = "car" }
                 }
@@ -282,7 +329,7 @@ Item {
                     Item {
                         objectName: "tab" + index
                         property string label: modelData
-                        width: 134; height: 64
+                        width: 228; height: 64
                         Rectangle { anchors.fill: parent; radius: 32; visible: parent.parent.now !== index; color: theme.card }
                         Rectangle { anchors.fill: parent; radius: 32; visible: parent.parent.now === index; color: theme.main }
                         Rectangle { anchors.fill: parent; radius: 32; visible: tabPress.pressed; color: theme.line }
@@ -345,66 +392,72 @@ Item {
                 }
             }
             Text { font.family: plane.fontFamily;
+                objectName: "betaNote"
+                x: 40; y: 720; width: parent.width - 80; visible: plane.full && plane.page === "setup" && plane.tab === 0
+                horizontalAlignment: Text.AlignHCenter
+                color: theme.warn; font.pixelSize: 21; wrapMode: Text.WordWrap
+                text: plane.tr("Volvo Connect S 0.4.45S · BETA, untested in a car", "Volvo Connect S 0.4.45S · BETA，未实车测试")
+            }
+            Text { font.family: plane.fontFamily;
                 objectName: "homeNote"
                 x: 40; y: 742; width: parent.width - 80; visible: plane.full && plane.page === "setup" && plane.tab === 1
                 color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
                 text: plane.tr("The numbers are the order on the home page. To move one to the end, turn it off and on again.", "数字是主页上的顺序。移到最后：关掉再打开。")
             }
-            Panel {
-                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 4
-                Toggle { name: plane.tr("Driver display map", "仪表盘地图"); detail: plane.tr("Unplug iPhone first", "请先拔下 iPhone"); on: plane.dim > 0; onTapped: { plane.command(5, 0); plane.command(4, on ? 0 : 60) } }
-                Toggle { name: plane.tr("Two-finger zoom", "双指缩放"); detail: plane.tr("Unplug iPhone first", "请先拔下 iPhone"); on: plane.pinch > 0; onTapped: plane.command(6, on ? 1 : 2) }
+            // Loaded by name, only when the settings are open: a fault in this module
+            // (0.5.1S-beta: one in Car.qml) must not keep the whole app from opening.
+            Loader {
+                id: cpSettings
+                objectName: "carplaySettings"
+                x: 0; y: 178; width: parent.width; height: 678
+                visible: plane.full && plane.page === "setup" && plane.tab === 2
+                active: plane.full && plane.page === "setup"
+                asynchronous: true   // a fault in the module (even a FINAL-property override, which hangs a synchronous Loader) must not hang the dashboard
+                source: "CarPlaySettings.qml"
+                onStatusChanged: console.log("[qml] CarPlaySettings loader status " + status)
             }
-            Panel {
-                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 2
-                Choice {
-                    objectName: "resize"
-                    name: plane.tr("Picture size", "画面大小"); options: [plane.tr("Full view", "全屏"), plane.tr("The car's size", "原车大小")]; current: plane.large ? 0 : 1
-                    enabled: false; onPicked: {}   // Volvo Connect S: the receiver is always full view
-                }
-                Stop {
-                    id: sizeStop
-                    objectName: "sizeStop"
-                    name: plane.tr("Now", "当前"); reached: plane.size === 2
-                    detail: plane.car === -2 ? plane.tr("This car has another CarPlay program.", "此车是另一套 CarPlay 程序。")
-                          : plane.car === -1 ? plane.tr("The car's CarPlay program is out of reach.", "无法访问车辆的 CarPlay 程序。")
-                          : plane.size === 2 ? plane.tr("Full view", "全屏") : plane.size === 1 ? plane.tr("Full view after the iPhone is unplugged", "拔下 iPhone 后全屏")
-                          : plane.size === 3 ? plane.tr("Full view until the iPhone is unplugged", "拔下 iPhone 前全屏") : plane.tr("Small, as the car sets it", "小画面（原车设置）")
-                }
-                Stop { objectName: "phoneStop"; name: plane.tr("iPhone", "iPhone"); reached: plane.car === 2; detail: plane.car === 2 ? plane.tr("Connected with CarPlay", "已连接 CarPlay") : plane.tr("Not connected", "未连接") }
-                Stop {
-                    objectName: "liveStop"
-                    name: plane.tr("Live CarPlay", "CarPlay 实时画面"); last: false
-                    detail: plane.live === 1 ? plane.tr("Asking the iPhone for its picture", "正在请求 iPhone 画面") : plane.live < 0 ? plane.why : plane.car === 2 ? plane.tr("Ready", "就绪") : plane.tr("Needs the iPhone", "需要 iPhone")
-                }
-                Stop {
-                    objectName: "androidStop"; last: true
-                    name: "Android Auto"; reached: plane.androidStage === 6
-                    detail: plane.androidStage === 6 ? plane.tr("Connected", "已连接") : plane.android > 0 ? plane.tr("On", "开") : plane.tr("Off", "关")
-                    action: plane.tr("Open", "打开"); onTapped: plane.page = "android"
-                }
-            }
-            Panel {
-                y: 190; visible: plane.full && plane.page === "setup" && plane.tab === 3
-                Stop {
-                    objectName: "learn"
-                    name: plane.tr("Doors, windows and tyres", "车门、车窗和轮胎"); detail: !carPage.there ? plane.tr("No word from the car yet", "尚未收到车辆信息") : carPage.known ? plane.tr("Known. Wrong? Shut all, set again.", "已记录。不对？全部关好后重新设置。") : plane.tr("Shut everything first, then set it.", "先全部关好，再设置。")
-                    action: carPage.there ? carPage.known ? plane.tr("Set again", "重新设置") : plane.tr("Set", "设置") : ""; onTapped: plane.command(8, 1)
-                }
-                Stop { objectName: "townStop"; name: plane.tr("Your town", "你的城市"); detail: online.part[4] || plane.tr("Not chosen. For weather and fuel.", "未选择。用于天气和油价。"); action: online.part[4] ? plane.tr("Change", "更改") : plane.tr("Choose", "选择"); onTapped: { plane.townFor = "setup"; plane.page = "town" } }
-                Stop { objectName: "pictureStop"; name: plane.tr("Picture of the car", "车辆图片"); last: true; reached: plane.picture > 0; detail: plane.picture ? plane.tr("Your own", "你自己的") : plane.tr("The app's. Your own comes from a USB stick.", "应用自带。自己的图片来自 U 盘。") }
-            }
+            Text { font.family: plane.fontFamily; x: 40; y: 300; width: parent.width - 80; wrapMode: Text.WordWrap
+                   visible: cpSettings.visible && cpSettings.status === Loader.Error
+                   text: plane.tr("The CarPlay settings could not be loaded. The rest of the app still works; please save the report to USB from the car page or send data\\view.log.", "CarPlay 设置加载失败，应用其余部分可用。请保存 data\\view.log。")
+                   color: theme.warn; font.pixelSize: 24 }
             Weather { objectName: "weatherPage"; anchors.fill: parent; visible: plane.full && plane.page === "weather"; onPlaceAsked: { plane.townFor = "weather"; plane.page = "town" } }
             Fuel { objectName: "fuelPage"; anchors.fill: parent; visible: plane.full && plane.page === "fuel"; onPlaceAsked: { plane.townFor = "fuel"; plane.page = "town" } }
             Town { objectName: "townPage"; anchors.fill: parent; visible: plane.full && plane.page === "town"; onDone: plane.page = plane.townFor }
-            Car {
+            // Car.qml by name through a Loader, behind this stand-in: the dashboard
+            // reads carPage.* from the first frame, and a fault in Car.qml (as in
+            // 0.5.1S-beta, where `property bool left` overrode Item's FINAL anchor
+            // line and main.qml never loaded) must leave the dashboard standing.
+            Item {
                 id: carPage
                 objectName: "carPage"
+                property string says: plane.carSays
+                onSaysChanged: if (carLoader.item) carLoader.item.says = says
+                property bool day: carLoader.item ? carLoader.item.day : false
+                property bool there: carLoader.item ? carLoader.item.there : false
+                property bool known: carLoader.item ? carLoader.item.known : false
+                property bool wrong: carLoader.item ? carLoader.item.wrong : false
+                property string alarm: carLoader.item ? carLoader.item.alarm : ""
+                property string anomaly: carLoader.item ? carLoader.item.anomaly : ""
+                property int anomalyMask: carLoader.item ? carLoader.item.anomalyMask : 0
+                property string summary: carLoader.item ? carLoader.item.summary : ""
+                property string statusLine: carLoader.item ? carLoader.item.statusLine : ""
+                property int reach: carLoader.item ? carLoader.item.reach : 0
+                property string far: carLoader.item ? carLoader.item.far : ""
+            }
+            Loader {
+                id: carLoader
+                objectName: "carLoader"
                 anchors.fill: parent
                 visible: plane.full && plane.page === "car"
-                says: plane.carSays
-                onLearn: plane.command(8, 1)
+                asynchronous: true   // see cpSettings: FINAL-property faults hang a synchronous Loader
+                source: "Car.qml"
+                onLoaded: { item.says = carPage.says; item.learn.connect(function () { plane.command(8, 1) }) }
+                onStatusChanged: console.log("[qml] Car loader status " + status)
             }
+            Text { font.family: plane.fontFamily; x: 40; y: 300; width: parent.width - 80; wrapMode: Text.WordWrap
+                   visible: carLoader.visible && carLoader.status === Loader.Error
+                   text: plane.tr("The vehicle page could not be loaded. The rest of the app still works; please save data\\view.log.", "车辆页面加载失败，应用其余部分可用。请保存 data\\view.log。")
+                   color: theme.warn; font.pixelSize: 24 }
             Android {
                 id: androidPage
                 objectName: "androidPage"
@@ -441,13 +494,6 @@ Item {
                 color: theme.text2; font.pixelSize: 28; wrapMode: Text.WordWrap
                 text: plane.car === 2 ? plane.tr("The iPhone is connected.", "iPhone 已连接。") : plane.car < 0 ? plane.tr("This car's CarPlay cannot be used.", "此车的 CarPlay 不可用。") : plane.androidStage === 6 ? plane.tr("Android Auto is connected.", "Android Auto 已连接。") : plane.tr("Connect the iPhone for CarPlay.", "连接 iPhone 使用 CarPlay。")
             }
-            Text { font.family: plane.fontFamily;
-                objectName: "next"
-                x: 40; width: parent.width - 80; visible: plane.full && plane.page === "setup" && plane.tab === 2
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 40
-                color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
-                text: plane.next
-            }
             Row {
                 id: keys
                 x: 24; spacing: 12
@@ -480,7 +526,7 @@ Item {
         }
         MultiPointTouchArea {                           // Volvo Connect S: fingers with their place, two of them for pinch-to-zoom
             objectName: "touch"
-            anchors.fill: parent; enabled: plane.showing; visible: enabled
+            anchors.fill: parent; enabled: plane.showing || plane.tileShowing > 0; visible: enabled
             minimumTouchPoints: 1; maximumTouchPoints: 10
             property var slots: ({})
             function tell(points, bits) {
@@ -492,8 +538,21 @@ Item {
                         if (!bits || used === 3) continue
                         slots[id] = used & 1
                     }
-                    var x = Math.max(0, Math.min(747, Math.floor(p.x - 10)))
-                    var y = Math.max(0, Math.min(855, Math.floor(p.y - 56)))
+                    var x, y
+                    if (plane.tileShowing > 0 && plane.picW > 0) {
+                        x = Math.max(0, Math.min(911, Math.floor((p.x - (plane.picX - plane.safeX)) * 912 / plane.picW)))
+                        y = Math.max(0, Math.min(483, Math.floor((p.y - (plane.picY - plane.freeY)) * 484 / plane.picH)))
+                    } else {
+                        // This area fills box, which is the safe area the
+                        // picture fills too, so p is already relative to
+                        // the picture's corner: scale it the way upstream
+                        // SensusCarPlay does (p.x * 748 / width). The old
+                        // p.x - 10 / p.y - 56 subtracted the safe area's
+                        // origin a second time and shifted every finger
+                        // up/left of where it touched.
+                        x = Math.max(0, Math.min(747, Math.floor(p.x * 748 / width)))
+                        y = Math.max(0, Math.min(855, Math.floor(p.y * 856 / height)))
+                    }
                     plane.command(3, x + y * 1024 + bits * 0x100000 + slots[id] * 0x800000)
                     if (!bits) delete slots[id]
                 }
@@ -502,6 +561,24 @@ Item {
             onUpdated: tell(touchPoints, 3)
             onReleased: tell(touchPoints, 0)
             onCanceled: tell(touchPoints, 0)
+        }
+        Rectangle {
+            // floating anomaly overlay (see plane.anomaly): above the CarPlay
+            // touch area in z, but no MouseArea, so it never blocks a finger
+            objectName: "carOverlay"
+            z: 50
+            property bool test: plane.overlayTest > 0 && testAway.running
+            visible: test || (plane.showing && plane.anomaly !== "" && overlayAway.running)
+            x: 24; y: 18; width: parent.width - 48
+            height: overlayWords.height + 36; radius: 30
+            color: theme.day ? "#fde8e9" : "#3a0d12"
+            border.width: 2; border.color: "#e5484d"
+            Text { font.family: plane.fontFamily; id: overlayWords
+                   x: 28; y: 18; width: parent.width - 56; wrapMode: Text.WordWrap
+                   text: parent.test ? plane.tr("Test overlay: Check: Front left door · Sunroof · Front left tyre",
+                                                "测试提示：请检查：左前门 · 天窗 · 左前胎压")
+                                     : plane.anomaly
+                   color: theme.day ? "#5c0a0e" : "#ffd7d9"; font.pixelSize: 26; font.weight: Font.Bold }
         }
         MultiPointTouchArea {                           // on Android Auto's picture. The unit's Qt gives fingers or a mouse; this takes both
             objectName: "fingers"
