@@ -2,11 +2,14 @@
 
 A Homebrew repository for Volvo Sensus IHU 3.2 head units.
 **0.4.47S is in-car verified and is what Homebrew offers here.**
+**0.4.48S is an UNTESTED prerelease** (release download / USB only;
+Homebrew stays on 0.4.47S). / **0.4.48S 为未实车测试的预发布版**，
+Homebrew 仍提供 0.4.47S。
 Tested by Yang on a **2020 Volvo XC90, IHU 3.2** (2027-01-01): the
 car-status anomaly overlay works in CarPlay. / **0.4.47S 已实车验证，
 Homebrew 提供此版**（2020 XC90、IHU 3.2，CarPlay 中车况异常浮窗已验证）。
 
-**Volvo Connect S 0.4.47S = Lysview main/navigation interface**
+**Volvo Connect S 0.4.48S = Lysview main/navigation interface**
 (dashboard, WEX fuel prices, EN/中文， day/night, settings, Android Auto,
 browser; Zephyre195, in the Volvo Connect Full 0.4.1 merge by nis057489)
 **+ Chengdu SensusCarPlay 1.0.31-beta CarPlay core**
@@ -36,7 +39,7 @@ Full corresponding source is in `source/` (GPL); the Chengdu fork source is
 unpublished, so for the two verbatim binaries the corresponding source is
 this tree plus upstream klusekP (see `UPSTREAM.lock`).
 
-**Volvo Connect S 0.4.47S = Lysview 主界面**（仪表盘、WEX 油价、中英、
+**Volvo Connect S 0.4.48S = Lysview 主界面**（仪表盘、WEX 油价、中英、
 日夜、设置、Android Auto、浏览器）**+ 成都 SensusCarPlay 1.0.31-beta
 CarPlay 内核**（接收器/蓝牙程序原样保留、用其共享内存驱动；USB 有线
 优先、找不到手机自动转无线；门窗未关横幅）**+ 沃尔沃智联车况模块**。
@@ -45,7 +48,8 @@ CarPlay 内核**（接收器/蓝牙程序原样保留、用其共享内存驱动
 
 ## Install / 安装
 
-App ID **`0x000000F2`**, version code **15**, VBF letters **MX**.
+App ID **`0x000000F2`**, version code **16**, VBF letters **MY**
+(0.4.48S prerelease; Homebrew offers 0.4.47S, code 15, MX).
 **Uninstall Volvo Connect Full, the old Volvo Connect S (`0x000000F1`),
 the Chengdu SensusCarPlay app (`0x000000E9`) and any other CarPlay app
 first** — this build shares the Chengdu receiver's shared-memory/mutex
@@ -56,18 +60,40 @@ Settings > CarPlay > General only if you want it. Leaving full view
 keeps music and the DIM map running. Start-with-the-car rescue file on a
 USB stick is named `SensusCarPlay-off` (the name inside the Chengdu
 receiver). Unofficial software, not affiliated with Volvo or Apple;
-install at your own risk. **Tested on a 2020 Volvo XC90 (IHU 3.2);
-the car-status anomaly overlay is verified in CarPlay.**
+install at your own risk. **Tested vehicle: 2020 Volvo XC90
+(IHU 3.2) — 0.4.47S verified there, anomaly overlay in CarPlay;
+0.4.48S itself is UNTESTED in a car yet.**
 
-新 app ID `0x000000F2`，版本代码 15，VBF 字母 MX。装前先卸载 Volvo
+新 app ID `0x000000F2`，版本代码 16，VBF 字母 MY（0.4.48S 预发布；
+Homebrew 提供 0.4.47S）。装前先卸载 Volvo
 Connect Full、旧版 Volvo Connect S（F1）、成都 SensusCarPlay（E9）等
-其他 CarPlay app。仅 IHU 3.2。已在 2020 XC90（IHU 3.2）实车测试，
-CarPlay 中车况异常浮窗已验证。
+其他 CarPlay app。仅 IHU 3.2。测试车辆为 2020 XC90（IHU 3.2）：
+0.4.47S 已实车验证（CarPlay 浮窗可用）；0.4.48S 尚未实车测试。
 
 The nis057489-core version, **Volvo Connect Full**, lives in
 [caiyangbiao/VolvoConnectfull](https://github.com/caiyangbiao/VolvoConnectfull).
 
 ## Changelog / 变动日记
+
+### 0.4.48S — 2027-01-01 (UNTESTED prerelease / 未实车测试预发布)
+- On in-car-verified 0.4.47S (2020 XC90, IHU 3.2): anomaly overlay
+  restyled (background box 10% opacity, orange warning text, each
+  alert on its own line, top-aligned and centred; strip height grows
+  per line), homepage no longer shows "tyres OK", tyre labels deduped
+  ("Front left", just "OK" in a compact pill above the wheel),
+  car-status stage enlarged (car body as large as it fits, compact
+  translucent pills), open windows drawn at their window position in
+  the same line style as open doors, settings/half-screen while
+  CarPlay runs now auto-returns after 30 s (reset on interaction,
+  manual "Return to CarPlay" button; receiver wantFull / phone Expand
+  held while settings are open), homepage front-face car image
+  follows the car-status model selection (9 models day/night, default
+  2020 XC90 front). Code 16, letters MY. **Not tested in a car;
+  Homebrew stays on 0.4.47S.** / 浮窗改版（10% 底框、橙字、一行一条、
+  居中靠上）；主页去掉胎压正常文字；轮胎标签去重、车身上方小 pill
+  显示 OK；车况车身放大；开窗在窗位画线；设置/半屏 30 秒自动返回
+  CarPlay（操作重置、手动返回按钮）；主页正脸车图跟随车型选择
+  （默认 XC90）。未实车测试，Homebrew 仍为 0.4.47S。
 
 ### 0.4.47S — 2027-01-01 (in-car verified / 已实车验证)
 - **Tested on a 2020 Volvo XC90, IHU 3.2: the car-status anomaly
