@@ -25,3 +25,23 @@ How a site is registered with the unit was found by aaayd for SPAppstore.
 JPEG pictures are decoded by stb_image by Sean Barrett and others (public domain, https://github.com/nothings/stb).
 
 Chinese interface font: subset of Noto Sans CJK SC (Google), SIL Open Font License 1.1, https://openfontlicense.org
+
+Volvo Connect S additions, three modules on the Lysview main interface:
+(1) CarPlay module: receiver + Bluetooth core are the Chengdu
+SensusCarPlay 1.0.31-beta binaries by csco11094995 / SensusPlay
+(https://github.com/csco11094995/sensuscarplay-chengdu-homebrew), shipped
+verbatim as SensusCarPlayReceiver.exe / SensusCarPlayBluetooth.exe,
+GPL-3.0, klusekP/SensusCarPlay lineage based on LIVI by Lasse Heitgres;
+see chengdu-*.txt, klusek-*.txt and GPL-3.0.txt in licenses. The Chengdu
+fork source is unpublished; corresponding source for this build is this
+project's tree (host/adapter/QML) plus the upstream klusekP source at
+https://github.com/klusekP/SensusCarPlay-Source. Settings are four tabs
+通用/仪表显示/声音/测试与诊断 in the Lysview style.
+(2) Vehicle-status module: the complete car-status module of 沃尔沃智联
+SensusLink by PaiPai (GPL-3.0 as declared by its author, see GPL-3.0.txt in
+licenses), extracted and adapted to this shell's signals, assets, EN/中文
+and day/night (14 signals, summary, IAQS, reach/fuel/speed cards,
+calibration).
+Lysview's own car page and CarPlay settings are not included; Lysview
+(Zephyre195) provides the main/navigation interface and style only.
+Chinese glyphs added from LXGW WenKai Regular, SIL Open Font License 1.1.
