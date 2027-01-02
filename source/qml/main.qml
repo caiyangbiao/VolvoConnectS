@@ -109,6 +109,10 @@ Item {
     property int lent: 0
     property var tabs: [plane.tr("Look", "外观"), plane.tr("Home", "主页"), "CarPlay"]   // no Lysview phone/car tabs: CarPlay is the Chengdu-core module, the car is the 车况 module page
     function openTab(which) { tab = which; page = "setup" }
+    // Settings while CarPlay runs (small-window button / dashboard gear):
+    // command 47 hides the picture (drawn over this page) and keeps the
+    // session, so no unplugging; Back / the CarPlay tile brings it back.
+    function openSettings() { command(47, 1); openTab(2) }
     property int pace: 220                        // ms that a page takes to come
     Theme { id: theme; accent: plane.accent < accents.length ? plane.accent : 0; day: plane.look === 1 || plane.look === 0 && carPage.day }
 
@@ -125,7 +129,7 @@ Item {
 
     property bool large: size === 1 || size === 2 // what is wanted
     property bool full: layoutState === 4
-    property bool showing: full && live === 2 && !carplaySettings
+    property bool showing: full && live === 2 && !carplaySettings && page !== "setup"
     property date now: new Date()
     // 0.4.45S perf: the clock does not tick under CarPlay fullscreen
     Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: !plane.showing; onTriggered: plane.now = new Date() }
@@ -175,6 +179,19 @@ Item {
     onOverlayTestChanged: if (overlayTest > 0) testAway.restart()
     Timer { id: overlayAway; interval: plane.told }
     Timer { id: testAway; interval: 6000 }
+    // 0.4.47S: the picture is drawn OVER this page (screen_draw, after
+    // rendering), so the QML banner alone was covered by CarPlay - the
+    // diagnostics test showed only because no picture was up. The picture
+    // now gives up a strip at the top (command 48 -> adapter banner_h):
+    // tall for 9 s on a change / entering CarPlay, then a slim strip that
+    // stays while the anomaly does and re-expands every 30 s (Chengdu
+    // doorAlert behaviour). No anomaly, no strip, full picture.
+    property bool overlayOn: showing && anomaly !== ""
+    property bool overlayBig: overlayAway.running || (overlayTest > 0 && testAway.running)
+    property int bannerH: (overlayOn || (showing && overlayTest > 0 && testAway.running)) ? (overlayBig ? 104 : 48) : 0
+    onBannerHChanged: command(48, bannerH)
+    Timer { interval: 30000; repeat: true; running: plane.overlayOn && !overlayAway.running
+            onTriggered: overlayAway.restart() }
 
     property string why: live === -1 ? plane.tr("The car's CarPlay picture was not found.", "未找到车辆的 CarPlay 画面。") : live === -2 ? plane.tr("The car's CarPlay program did not answer.", "车辆的 CarPlay 程序无响应。")
                        : live === -3 ? plane.tr("The iPhone sent no picture.", "iPhone 未发送画面。") : live === -4 ? plane.tr("The car has no second video decoder free.", "车辆没有空闲的第二视频解码器。") : ""
@@ -231,8 +248,8 @@ Item {
                 Rectangle { width: 10; height: 10; radius: 5; visible: carPage.known; color: carPage.wrong ? theme.warn : theme.good; anchors.verticalCenter: parent.verticalCenter }
                 Text { font.family: plane.fontFamily; objectName: "date"; text: carPage.summary || Qt.formatDate(plane.now, plane.lang === "zh" ? "M月d日 dddd" : "dddd, MMMM d"); color: theme.text2; font.pixelSize: 24 }
             }
-            Round { objectName: "setupKey"; x: parent.width - 21 - width; y: 15; bare: true; visible: plane.full && plane.page === "home"; name: plane.tr("Settings", "设置"); picture: "setup"; onTapped: plane.openTab(plane.tab) }
-            Round { objectName: "back"; x: 14; y: 14; bare: true; visible: plane.full && plane.page !== "home" && plane.page !== "web"; name: plane.tr("Dashboard", "主页"); picture: "back"; onTapped: plane.page = plane.page === "town" ? plane.townFor : "home" }
+            Round { objectName: "setupKey"; x: parent.width - 21 - width; y: 15; bare: true; visible: plane.full && plane.page === "home"; name: plane.tr("Settings", "设置"); picture: "setup"; onTapped: plane.openSettings() }
+            Round { objectName: "back"; x: 14; y: 14; bare: true; visible: plane.full && plane.page !== "home" && plane.page !== "web"; name: plane.tr("Dashboard", "主页"); picture: "back"; onTapped: { plane.command(47, 0); plane.page = plane.page === "town" ? plane.townFor : "home" } }
             Text { font.family: plane.fontFamily;
                 objectName: "heading"
                 x: 92; y: 32; visible: plane.full && text !== ""
@@ -278,6 +295,7 @@ Item {
                         id: carplayPress
                         anchors.fill: parent
                         onClicked: {
+                            plane.command(47, 0)   // picture back if settings hid it
                             if (plane.live === 1) { plane.command(7, 0); return }   // Volvo Connect S: end the receiver
                             plane.waiting = plane.car === 1
                             plane.command(2, 1)
@@ -392,13 +410,6 @@ Item {
                 }
             }
             Text { font.family: plane.fontFamily;
-                objectName: "betaNote"
-                x: 40; y: 720; width: parent.width - 80; visible: plane.full && plane.page === "setup" && plane.tab === 0
-                horizontalAlignment: Text.AlignHCenter
-                color: theme.warn; font.pixelSize: 21; wrapMode: Text.WordWrap
-                text: plane.tr("Volvo Connect S 0.4.45S · BETA, untested in a car", "Volvo Connect S 0.4.45S · BETA，未实车测试")
-            }
-            Text { font.family: plane.fontFamily;
                 objectName: "homeNote"
                 x: 40; y: 742; width: parent.width - 80; visible: plane.full && plane.page === "setup" && plane.tab === 1
                 color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
@@ -499,7 +510,8 @@ Item {
                 x: 24; spacing: 12
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
                 Key { objectName: "newGame"; visible: plane.full && plane.page === "game"; width: box.width - 48; label: plane.tr("New game", "新游戏"); strong: game.won; onTapped: game.begin() }
-                Key { objectName: "open"; visible: !plane.full; width: box.width - 48; label: plane.tr("Open full view", "打开全屏"); strong: true; onTapped: plane.fullScreenAsked() }
+                Key { objectName: "open"; visible: !plane.full; width: box.width - 48 - 228; label: plane.tr("Open full view", "打开全屏"); strong: true; onTapped: plane.fullScreenAsked() }
+                Key { objectName: "tileSettings"; visible: !plane.full; width: 216; label: plane.tr("Settings", "设置"); onTapped: { plane.openSettings(); plane.fullScreenAsked() } }
             }
             }
 
@@ -550,8 +562,9 @@ Item {
                         // p.x - 10 / p.y - 56 subtracted the safe area's
                         // origin a second time and shifted every finger
                         // up/left of where it touched.
+                        if (p.y < plane.bannerH) continue   // the anomaly strip is not CarPlay's
                         x = Math.max(0, Math.min(747, Math.floor(p.x * 748 / width)))
-                        y = Math.max(0, Math.min(855, Math.floor(p.y * 856 / height)))
+                        y = Math.max(0, Math.min(855, Math.floor(p.y * 856 / height)))   // picture is full-size under the strip (scissored, not shrunk)
                     }
                     plane.command(3, x + y * 1024 + bits * 0x100000 + slots[id] * 0x800000)
                     if (!bits) delete slots[id]
@@ -568,9 +581,9 @@ Item {
             objectName: "carOverlay"
             z: 50
             property bool test: plane.overlayTest > 0 && testAway.running
-            visible: test || (plane.showing && plane.anomaly !== "" && overlayAway.running)
-            x: 24; y: 18; width: parent.width - 48
-            height: overlayWords.height + 36; radius: 30
+            visible: test || plane.overlayOn
+            x: 24; y: 6; width: parent.width - 48
+            height: (plane.bannerH > 0 ? plane.bannerH : 104) - 12; radius: 24
             color: theme.day ? "#fde8e9" : "#3a0d12"
             border.width: 2; border.color: "#e5484d"
             Text { font.family: plane.fontFamily; id: overlayWords
@@ -578,7 +591,8 @@ Item {
                    text: parent.test ? plane.tr("Test overlay: Check: Front left door · Sunroof · Front left tyre",
                                                 "测试提示：请检查：左前门 · 天窗 · 左前胎压")
                                      : plane.anomaly
-                   color: theme.day ? "#5c0a0e" : "#ffd7d9"; font.pixelSize: 26; font.weight: Font.Bold }
+                   color: theme.day ? "#5c0a0e" : "#ffd7d9"; font.pixelSize: plane.overlayBig ? 26 : 20; font.weight: Font.Bold
+                   maximumLineCount: plane.overlayBig ? 2 : 1; elide: Text.ElideRight }
         }
         MultiPointTouchArea {                           // on Android Auto's picture. The unit's Qt gives fingers or a mouse; this takes both
             objectName: "fingers"
