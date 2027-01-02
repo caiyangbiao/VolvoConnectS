@@ -198,7 +198,7 @@ Item {
                             [plane.tr("Driver display", "仪表地图"), plane.dim > 2, plane.dim > 2 ? plane.tr("Live", "实时") : plane.dim === 0 ? plane.tr("Off", "关闭") : plane.tr("Waiting", "等待中")],
                             [plane.tr("Two fingers", "双指缩放"), plane.pinch > 0, plane.pinch > 0 ? plane.tr("On", "开启") : plane.pinch === 0 ? plane.tr("Waiting", "等待中") : plane.tr("Off", "关闭")],
                             [plane.tr("Sound route", "声音通道"), plane.route > 0, plane.route > 0 ? plane.tr("CarPlay", "CarPlay") : plane.tr("Car", "车机")],
-                            [plane.tr("Kernel", "内核"), true, plane.blue === 1 ? "0.4.49S · " + plane.tr("wireless", "无线") : "0.4.49S"]]   // 0.4.49S rebuild: kernel line is Yang's release version; upstream versions stay in the credits below
+                            [plane.tr("Kernel", "内核"), true, plane.blue === 1 ? "0.4.50S · " + plane.tr("wireless", "无线") : "0.4.50S"]]   // 0.4.49S rebuild: kernel line is Yang's release version; upstream versions stay in the credits below
                     Rectangle {
                         width: (640 - 16) / 3; height: 60; radius: 18; color: theme.card
                         Rectangle { x: 14; y: 14; width: 10; height: 10; radius: 5
@@ -231,7 +231,7 @@ Item {
                      : plane.tr("For analysis; stop the receiver first", "供分析用；请先停止接收")
                action: plane.tr("Copy", "复制"); onTapped: plane.command(29, 1) }
         Stop { height: 60; name: plane.tr("Test car-status overlay", "测试车况提示")
-               detail: plane.tr("Shows the anomaly overlay for 6 s; also over CarPlay", "显示异常提示 6s；CarPlay 全屏时也显示")
+               detail: plane.tr("Shows the anomaly overlay for 10 s; also over CarPlay", "显示异常提示 10s；CarPlay 全屏时也显示")
                action: plane.tr("Show", "显示"); onTapped: plane.overlayTest++ }
         Stop { height: 60; name: plane.tr("Clear data", "清除数据"); last: true
                detail: plane.wiped === 1 ? plane.tr("Data cleared", "数据已清除")
