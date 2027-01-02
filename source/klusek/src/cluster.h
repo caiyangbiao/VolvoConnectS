@@ -22,12 +22,6 @@ static void load(unsigned char (&to)[Count]) {
     if(to[Song]==2) to[Song]=1;
 }
 static void read() { load(now); }
-// Volvo Connect S shell: the driver-display map toggle is data\dim-off (view/adapter.cpp dim_map)
-static bool dimOff() {
-    if(!home) return false;
-    wchar_t w[340]; wsprintfW(w,L"%sdata\\dim-off",home);
-    return GetFileAttributesW(w)!=0xFFFFFFFFu;
-}
 // One of them as it is in the file now, for a thread of its own
 static unsigned one(unsigned what) { unsigned char v[Count]; load(v); return v[what]; }
 // The app's side. False: it could not be written down, so it stays as it was
