@@ -1,18 +1,18 @@
 {
   "format": 1,
   "name": "Volvo Connect S",
-  "discoverable": true,
+  "discoverable": false,
   "apps": [
     {
       "id": "0x000000F2",
       "name": "Volvo Connect S",
-      "version": "0.4.1S",
-      "versionCode": 3,
-      "summary": "UNTESTED/未实车测试. Full 0.4.1 dashboard, WEX fuel, EN/中文, day/night; klusekP CarPlay core, pinch zoom, DIM. IHU 3.2 wired beta.",
-      "author": "Zephyre195, nis057489, klusekP, Volvo Connect S",
-      "url": "packages/0x000000F2-0.4.1S.zip",
-      "size": 2395794,
-      "sha256": "2653a20ed0cccd60ea067ce78416a99a75a2a1640526f0a249eb851a2cf5e68f",
+      "version": "0.4.45S",
+      "versionCode": 13,
+      "summary": "In-car verified. Lysview interface + Chengdu SensusCarPlay 1.0.31-beta core + SensusLink 沃尔沃智联 vehicle status. Touch calibration, wireless off by default, first-plug auto-open, pinch, DIM. IHU 3.2.",
+      "author": "Zephyre195, nis057489, klusekP, PaiPai (SensusLink car status), csco11094995/SensusPlay (Chengdu core), Volvo Connect S",
+      "url": "packages/0x000000F2-0.4.45S.zip",
+      "size": 3122289,
+      "sha256": "0e450cb55fd5dad8250224e169db1ac6c5ae1a26ebe541adaad5c9fd17dc97bf",
       "ihu": [
         "3.2"
       ],
