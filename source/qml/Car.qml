@@ -76,9 +76,9 @@ Item {
     }
     function sideLabel(dBit, wBit, name) {
         var d = partOpen(dBit), w = partOpen(wBit)
-        if (d && w) return name + plane.tr(" door+window open", "门窗未关")
-        if (d) return name + plane.tr(" door open", "门未关")
-        if (w) return name + plane.tr(" window open", "窗未关")
+        if (d && w) return name + plane.tr(" door+window", "门窗未关")
+        if (d) return name + plane.tr(" door", "门未关")
+        if (w) return name + plane.tr(" window", "窗未关")
         return ""
     }
     property var partNames: [plane.tr("Front left door", "左前门"), plane.tr("Front right door", "右前门"),
@@ -104,19 +104,20 @@ Item {
     property string anomaly: {
         if (!known || carPartMask === 0) return ""
         var list = []
-        for (var i = 0; i < 14; i++) if (carPartMask & (1 << i)) list.push(partNames[i])
-        return plane.tr("Check: ", "请检查：") + list.join(" · ")
+        for (var i = 0; i < 14; i++) if (carPartMask & (1 << i))
+            list.push((list.length === 0 ? plane.tr("Check: ", "请检查：") : "") + partNames[i])
+        return list.join("\n")   // 0.4.48S: each alert on its own line in the overlay
     }
     function tyreText(bit) {
         if (!there) return plane.tr("No signal", "无信号")
         if (carNorm === 0) return plane.tr("To calibrate", "待校准")
-        return tyreAlert(bit) ? plane.tr("Tyre warning", "胎压异动") : plane.tr("Tyre OK", "胎压正常")
+        return tyreAlert(bit) ? plane.tr("Warning", "异常") : plane.tr("OK", "正常")   // 0.4.48S: just OK above the wheel
     }
     property int issueCount: carDoors + (low ? 1 : 0)
     property string statusLine: !there ? plane.tr("No word from the car yet", "尚未收到车辆信息")
                               : !known ? plane.tr("Not calibrated", "未校准")
                               : carDoors ? plane.tr("Issues: ", "异常 ") + carDoors + plane.tr("", " 项")
-                              : plane.tr("All shut · tyres OK", "全部闭锁 · 胎压正常")
+                              : plane.tr("All shut", "全部闭锁")   // 0.4.48S: homepage shows no "tyres OK" text
     property string summary: known ? statusLine : ""
     property bool wrong: low || carDoors > 0
     // what is worth a message on top of every page; a window is not
@@ -182,7 +183,7 @@ Item {
     // ---- stage card (SensusLink carStage) ----
     Rectangle {
         id: stage
-        x: 24; y: 144; width: parent.width - 48; height: 396; radius: 30; color: theme.card
+        x: 24; y: 144; width: parent.width - 48; height: 408; radius: 30; color: theme.card
         Rectangle {     // SensusLink top accent line: gold, red when something is open
             x: 40; y: 0; width: parent.width - 80; height: 3; radius: 2
             color: car.carPartMask !== 0 ? car.cWarn : theme.warn; opacity: 0.8
@@ -194,10 +195,10 @@ Item {
             id: topView
             visible: car.carView === 0
             anchors.fill: parent
-            property real carH: 300
+            property real carH: 336   // 0.4.48S: car body as large as the stage allows
             property real carW: carH * car.aspects[car.model]
             property real carX: (width - carW) / 2
-            property real carY: 14
+            property real carY: 6
             Image {
                 id: topCarImg
                 x: topView.carX; y: topView.carY; width: topView.carW; height: topView.carH
@@ -248,6 +249,21 @@ Item {
                     }
                 }
             }
+            // open windows (bits5..8) drawn at the window's own place on
+            // the cabin side, same 5 px line style as an open door (0.4.48S)
+            Repeater {
+                model: 4
+                Rectangle {
+                    property bool isLeft: index % 2 === 0
+                    property bool front: index < 2
+                    objectName: "windowLine" + index
+                    visible: car.partOpen(5 + index)
+                    x: isLeft ? topView.carX + topView.carW * 0.20 : topView.carX + topView.carW * 0.80 - 5
+                    y: topView.carY + topView.carH * (front ? 0.405 : 0.56)
+                    width: 5; height: topView.carH * (front ? 0.125 : 0.115); radius: 2
+                    color: car.cAmber
+                }
+            }
             // door/window labels beside the car (SensusLink sideLabel badges)
             Repeater {
                 model: [[0, 5, plane.tr("Front left", "左前"), 0.30], [1, 6, plane.tr("Front right", "右前"), 0.30],
@@ -256,40 +272,39 @@ Item {
                     property string label: car.sideLabel(modelData[0], modelData[1], modelData[2])
                     property bool doorHit: car.partOpen(modelData[0])
                     visible: label !== ""
-                    x: modelData[0] % 2 === 0 ? topView.carX - 196 : topView.carX + topView.carW + 16
-                    y: topView.carY + topView.carH * modelData[3]; width: 180; height: 34; radius: 17
+                    x: modelData[0] % 2 === 0 ? topView.carX - 212 : topView.carX + topView.carW + 16
+                    y: topView.carY + topView.carH * modelData[3]; width: 196; height: 32; radius: 16
                     color: doorHit ? car.cWarn : car.cAmber
                     Text { font.family: plane.fontFamily; anchors.centerIn: parent; text: parent.label
-                           color: doorHit ? "#ffffff" : "#14161a"; font.pixelSize: 18 }
+                           color: doorHit ? "#ffffff" : "#14161a"; font.pixelSize: 17 }
                 }
             }
-            // four tyre cards in the corners (SensusLink FL/FR/RL/RR + leader lines)
+            // four compact tyre pills above the wheels (0.4.48S: was
+            // 176x78 corner cards; deduped label, just OK / Warning)
             Repeater {
-                model: [[0, plane.tr("Front left FL", "左前轮 FL")], [1, plane.tr("Front right FR", "右前轮 FR")],
-                        [2, plane.tr("Rear left RL", "左后轮 RL")], [3, plane.tr("Rear right RR", "右后轮 RR")]]
+                model: [[0, plane.tr("Front left", "左前轮")], [1, plane.tr("Front right", "右前轮")],
+                        [2, plane.tr("Rear left", "左后轮")], [3, plane.tr("Rear right", "右后轮")]]
                 Item {
-                    // four corners: equal 18px side margins, equal card size,
-                    // top row 18 from the stage top, bottom row ending 14
-                    // above the summary bar (stage 396 - 66 bar - 14 - 78)
-                    x: modelData[0] % 2 === 0 ? 18 : stage.width - 18 - 176
-                    y: modelData[0] < 2 ? 18 : 238; width: 176; height: 78
+                    objectName: "tyrePill" + modelData[0]
+                    x: modelData[0] % 2 === 0 ? 12 : stage.width - 12 - 172
+                    y: modelData[0] < 2 ? 14 : 212; width: 172; height: 36
                     Rectangle {
-                        anchors.fill: parent; radius: 16; color: theme.surface
+                        anchors.fill: parent; radius: 18; color: theme.card
                         border.width: 2
                         border.color: car.tyreAlert(modelData[0]) ? car.cWarn
                                     : car.carNorm === 1 ? theme.good : theme.line
-                        Column {
-                            x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                        Row {
+                            anchors.centerIn: parent; spacing: 6
                             Text { font.family: plane.fontFamily; text: modelData[1]
-                                   color: theme.text2; font.pixelSize: 16 }
+                                   color: theme.text2; font.pixelSize: 17 }
                             Text { font.family: plane.fontFamily; text: car.tyreText(modelData[0])
                                    color: car.tyreAlert(modelData[0]) ? car.cWarn
                                         : car.carNorm === 1 ? theme.good : theme.text
-                                   font.pixelSize: 21; font.weight: Font.Bold }
+                                   font.pixelSize: 17; font.weight: Font.Bold }
                         }
                     }
                     Rectangle {     // leader line toward the wheel
-                        x: modelData[0] % 2 === 0 ? 176 : -52; y: 38; width: 52; height: 2
+                        x: modelData[0] % 2 === 0 ? 172 : -36; y: 17; width: 36; height: 2
                         color: car.tyreAlert(modelData[0]) ? car.cWarn : theme.line
                     }
                 }
@@ -302,7 +317,7 @@ Item {
             anchors.fill: parent
             Image {
                 anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 520; height: 190
-                source: "car" + theme.end; fillMode: Image.PreserveAspectFit; smooth: true
+                source: "front-" + car.models[car.model].toLowerCase() + theme.end; fillMode: Image.PreserveAspectFit; smooth: true
                 MouseArea { anchors.fill: parent; onClicked: plane.choose(6, 0) }
             }
             Text { font.family: plane.fontFamily; x: 22; y: 14; text: car.models[car.model]
@@ -345,7 +360,7 @@ Item {
         // summary + calibration bar (SensusLink stage bottom bar)
         Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: 66
+            height: 58
             Text {
                 font.family: plane.fontFamily
                 anchors { left: parent.left; leftMargin: 22; right: calibBtn.left; rightMargin: 12
@@ -373,7 +388,7 @@ Item {
 
     // ---- 2x2 telemetry cards (SensusLink: range / avg fuel / instant / avg speed) ----
     Grid {
-        x: 24; y: 552; columns: 2; columnSpacing: 14; rowSpacing: 10
+        x: 24; y: 564; columns: 2; columnSpacing: 14; rowSpacing: 10
         Repeater {
             model: [[plane.tr("Range to empty · RANGE", "表显续航里程 · RANGE"),
                      car.carRange > 0 ? "" + car.carRange : "--", car.far || "km"],
