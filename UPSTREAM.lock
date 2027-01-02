@@ -17,7 +17,7 @@ klusekP/SensusCarPlay-Source 2f72a7c  # SensusCarPlay 1.0.20-beta source, the re
 #   change): name SensusCarPlay -> VolvoConnectS (13 chars, receiver
 #   0x4ce30 / Bluetooth 0x7421), OEM icon PNG at receiver 0x4cf40 replaced
 #   by the Volvo Connect S icon padded to the same 4897 bytes.
-#   Patched: receiver sha256 61fa21bab9ef110f3dfa1e59dd7a360ac37e6d3f05e3753e1aafbe1c50518cbf,
+#   Patched: receiver sha256 6abb1e434150ebe01649fb08ee10bb6d07e704400b5faead1f75a2c8c86f0386 (rebuild code 18/NA, icon at app-tile 96% framing),
 #   Bluetooth sha256 ad0137e4c52f59a7be84b667e5341ef2e010a7623acf974aada59b556d5d175f.
 #   See src/chengdu/PATCH-0.4.49S.txt. Verbatim hashes above remain the upstream pins.
 # Font 0.4.49S: Noto Serif SC (google/fonts ofl/notoserifsc, SIL OFL 1.1),
