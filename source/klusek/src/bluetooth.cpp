@@ -23,7 +23,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] VolvoConnectS 0.4.1S (klusekP SensusCarPlay 1.0.20-beta core)");
+    ihu_log(L"[bluetooth] VolvoConnectS 0.4.44S (klusekP SensusCarPlay 1.0.21-beta core)");
     static const wchar_t *const reports[]={L"bluetooth.txt"};
     live::begin(base,reports,1,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
