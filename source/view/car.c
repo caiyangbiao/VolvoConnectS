@@ -6,6 +6,12 @@
 #include "unit.h"
 
 typedef struct { int light; char night; u8 tyre[4]; int unit[3], value[4]; } car_info;      /* units: fuel, speed, distance; values: average fuel, average speed, fuel now, distance to empty */
+/* tyre[4] is one byte per wheel with no unit or scale anywhere in this
+ * interface (checked 0.4.45S: SensusLink turns it into warning bits only,
+ * the Chengdu receiver has no tyre signal at all). It is a warning state
+ * compared with the all-shut baseline, NOT a psi/kPa number, and no numeric
+ * pressure is shown. The raw bytes are logged on change below so a future
+ * build can tell from data\view.log whether they ever move like pressure. */
 typedef struct { u8 part[10], climate[2], air, spare; } car_more;                            /* four doors and the tailgate, four windows, the roof */
 typedef char sizes[sizeof(car_info) == 0x28 && __builtin_offsetof(car_info, unit) == 0xC && sizeof(car_more) == 0xE ? 1 : -1];
 enum { PARTS = 14 };                                   /* of car_more.part and car_info.tyre */
@@ -56,6 +62,7 @@ void car_beat(void)                                    /* once a second, on the 
   memcpy(now, m.part, 10); memcpy(now + 10, i.tyre, 4);
   char t[60];
   if (memcmp(was, now, PARTS) && lines < 300) { lines++; LOG("[car] doors, windows, roof, tyres: %s", hex_text(t, sizeof t, now, PARTS, PARTS)); }
+  if (memcmp(was + 10, now + 10, 4) && lines < 300) { lines++; LOG("[car] tyre bytes FL %u FR %u RL %u RR %u (warning state, no numeric pressure in QVICIFCarSignal)", now[10], now[11], now[12], now[13]); }
   if (memcmp(&told.unit, &i.unit, sizeof i.unit + sizeof i.value) && (!trip_told || GetTickCount() - trip_told >= 60000)) {
     trip_told = GetTickCount() | 1; told = i;
     LOG("[car] units %d %d %d, average fuel %d, average speed %d, fuel now %d, to empty %d", i.unit[0], i.unit[1], i.unit[2], i.value[0], i.value[1], i.value[2], i.value[3]);
@@ -69,7 +76,8 @@ void car_beat(void)                                    /* once a second, on the 
   for (int k = 0; k < PARTS; k++) n += fmt(car_says + n, (int)sizeof car_says - n, " %d", normal[k]);
   for (int k = 0; k < 3; k++) n += fmt(car_says + n, (int)sizeof car_says - n, " %d", i.unit[k]);
   for (int k = 0; k < 4; k++) n += fmt(car_says + n, (int)sizeof car_says - n, " %d", i.value[k]);
-  fmt(car_says + n, (int)sizeof car_says - n, " %d", i.night != 0);
+  n += fmt(car_says + n, (int)sizeof car_says - n, " %d", i.night != 0);
+  fmt(car_says + n, (int)sizeof car_says - n, " %d %d %d", m.air, m.climate[0], m.climate[1]);   /* IAQS air + climate bytes (SensusLink car status) */
   static int night = -1;
   if (any && night != i.night && lines < 300) { lines++; night = i.night; LOG("[car] night %d, light %d", night, i.light); }
 }
