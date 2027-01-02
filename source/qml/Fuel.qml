@@ -12,7 +12,7 @@ Item {
         x: 24; width: parent.width - 48; y: 100; visible: online.cheapest > 0 || online.avg > 0
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: theme.text; font.pixelSize: 30
         text: online.cheapest > 0 ? plane.tr("Cheapest ", "") + online.fuelNames[online.fuel] + plane.tr(" within ", " ") + online.radius + plane.tr(" mi: $", " 英里内最低：$") + online.cheapest.toFixed(2) + "/gal"
-              : (online.state ? online.state + plane.tr(" average ", " 平均") : plane.tr("State average ", "州平均")) + online.fuelNames[online.fuel] + ": $" + online.avg.toFixed(2) + "/gal"
+              : (online.stateCode ? online.stateCode + plane.tr(" average ", " 平均") : plane.tr("State average ", "州平均")) + online.fuelNames[online.fuel] + ": $" + online.avg.toFixed(2) + "/gal"
     }
     Row {
         x: 24; y: 148; spacing: 12; visible: online.placed
