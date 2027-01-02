@@ -52,6 +52,8 @@ void carplay_copy_libraries(void);                     /* command 29: communicat
 void carplay_auto_wireless_set(int on);                /* command 38: USB first, wireless if no phone on the cable */
 void carplay_old_music_set(int on);                    /* command 39: music the old way (data\music-old) */
 void carplay_touch_cal_set(int dy);                     /* command 46: touch calibration y offset, -240..240 px */
+void carplay_settings_set(int on);                      /* command 47: hide the picture for the settings, session kept */
+void carplay_banner_set(int h);                         /* command 48: px at the top of full view for the anomaly banner */
 
 /* ---- marks.c ---- */
 extern volatile int look_state;                        /* 0: light or dark as the car has it, 1: light, 2: dark */
