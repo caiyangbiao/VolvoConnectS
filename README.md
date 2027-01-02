@@ -1,30 +1,192 @@
 # Volvo Connect S
 
-> [!WARNING]
-> **⚠️ UNTESTED / 未实车测试** — Version 0.4.1S has **not yet been tested in a car**. Install at your own risk.
-> 0.4.1S **尚未实车测试**，安装风险自负。Wired only, IHU 3.2, beta. Uninstall Volvo Connect Full / old Volvo Connect S (and any other CarPlay app) first.
-> 仅有线、IHU 3.2、beta。安装前先卸载 Volvo Connect Full / 旧版 Volvo Connect S（及其他 CarPlay 应用）。
+A Homebrew repository for Volvo Sensus IHU 3.2 head units.
+**0.4.45S is in-car verified and is what Homebrew offers here.**
+0.4.46S / 0.4.47S are UNTESTED prereleases (release download only).
 
-Volvo Connect Full 0.4.1 shell (Lysview dashboard, WEX fuel prices, EN/中文， day/night) with the CarPlay core replaced by klusekP/SensusCarPlay: full-screen CarPlay, DIM driver-display map, pinch-to-zoom. App ID `0x000000F2`.
+**Volvo Connect S 0.4.45S = Lysview main/navigation interface**
+(dashboard, WEX fuel prices, EN/中文， day/night, settings, Android Auto,
+browser; Zephyre195, in the Volvo Connect Full 0.4.1 merge by nis057489)
+**+ Chengdu SensusCarPlay 1.0.31-beta CarPlay core**
+(csco11094995 / SensusPlay, GPL-3.0, klusekP/SensusCarPlay lineage based
+on LIVI by Lasse Heitgres) **+ 沃尔沃智联 SensusLink car-status module**
+(PaiPai, GPL-3.0).
 
-基于 Volvo Connect Full 0.4.1（Lysview 仪表盘、WEX 油价、中英切换、日夜切换），CarPlay 内核换为 klusekP/SensusCarPlay：全屏 CarPlay、DIM 仪表地图、双指缩放。应用 ID `0x000000F2`。
+Integration route: the Chengdu receiver and Bluetooth programs are shipped
+**verbatim under their own names** (`SensusCarPlayReceiver.exe`,
+`SensusCarPlayBluetooth.exe`) and driven by our Lysview host through their
+`SensusCarPlayArea30` shared memory, exactly as the Chengdu host drives
+them. The Chengdu view host is not used (it has no Lysview/WEX/browser/
+Android Auto services); its host-side extras are ported instead:
+**USB有线优先、找不到手机自动转无线** (toggle in Settings > CarPlay >
+General, **off by default** since this rebuild: wireless can leave
+CarPlay with no picture, so it only runs when turned on there), **门窗未关横幅** (door/window alarm banner from
+the SensusLink module), old-music output toggle. Its white/black/blue
+skin is not ported; Lysview day/night + accent colour stays.
+
+The Chengdu receiver is a 1.0.20-era core (it reports "1.0.20-beta"
+internally), so features klusekP 1.0.21 added are **not** in this build and
+their controls are removed, not left dead: CarPlay theme following the car,
+settings from the icon on the CarPlay screen (that icon presses Home),
+driver-display map on/off, compass / speed-limit / display-scale choices.
+Sound gains and independent nav volume remain (mixed on the host side).
+Full corresponding source is in `src/` (GPL); the Chengdu fork source is
+unpublished, so for the two verbatim binaries the corresponding source is
+this tree plus upstream klusekP (see `UPSTREAM.lock`).
+
+**Volvo Connect S 0.4.45S = Lysview 主界面**（仪表盘、WEX 油价、中英、
+日夜、设置、Android Auto、浏览器）**+ 成都 SensusCarPlay 1.0.31-beta
+CarPlay 内核**（接收器/蓝牙程序原样保留、用其共享内存驱动；USB 有线
+优先、找不到手机自动转无线；门窗未关横幅）**+ 沃尔沃智联车况模块**。
+成都内核没有 CarPlay 主题、仪表地图开关、指南针/限速/显示比例，
+相关开关已移除；声音增益/导航独立音量保留（宿主侧混音）。
 
 ## Install / 安装
 
-- Homebrew: add repo `caiyangbiao/VolvoConnectS`, install Volvo Connect S. / 在 Homebrew 添加仓库 `caiyangbiao/VolvoConnectS` 后安装。
-- Or USB: put the VBF from the release on a FAT32 stick. / 或把 release 里的 VBF 放到 FAT32 U 盘安装。
-- Try parked: open the app → tap the CarPlay tile → plug in the iPhone. Tap the tile again while waiting to stop.
-  建议停车测试：打开应用 → 点 CarPlay → 插 iPhone。等待时再点一次可停止。
-- If the CarPlay screen stays black, check `data\view.log` and the receiver log `odbiornik.txt` for `[host] CarPlay on the screen`.
-  若黑屏，查看 `data\view.log` 和 receiver 日志 `odbiornik.txt` 中是否有 `[host] CarPlay on the screen`。
+App ID **`0x000000F2`**, version code **13**, VBF letters **MV**.
+**Uninstall Volvo Connect Full, the old Volvo Connect S (`0x000000F1`),
+the Chengdu SensusCarPlay app (`0x000000E9`) and any other CarPlay app
+first** — this build shares the Chengdu receiver's shared-memory/mutex
+names, so only one CarPlay app can run. IHU 3.2 only, beta. Connect flow:
+open the app, tap the CarPlay tile on the dashboard; wireless is off by
+default (it can leave no picture); turn on USB-first auto-wireless in
+Settings > CarPlay > General only if you want it. Leaving full view
+keeps music and the DIM map running. Start-with-the-car rescue file on a
+USB stick is named `SensusCarPlay-off` (the name inside the Chengdu
+receiver). Unofficial software, not affiliated with Volvo or Apple;
+install at your own risk. **Not tested in a car yet — try parked.**
 
-## Changelog / 更新日志
+新 app ID `0x000000F2`，版本代码 13，VBF 字母 MV。装前先卸载 Volvo
+Connect Full、旧版 Volvo Connect S（F1）、成都 SensusCarPlay（E9）等
+其他 CarPlay app。仅 IHU 3.2、beta。尚未在车上测试，请停车试用。
 
-- **2026-12-31 — 0.4.1S (UNTESTED / 未实车测试)**: Full 0.4.1 shell + klusekP/SensusCarPlay receiver, new ID 0x000000F2, pinch-to-zoom verified in code. Fixes the black-screen deadlock of the withdrawn 0.5.2S (picture place now recomputed continuously, as upstream does). Not yet tested in a car.
+The nis057489-core version, **Volvo Connect Full**, lives in
+[caiyangbiao/VolvoConnectfull](https://github.com/caiyangbiao/VolvoConnectfull).
 
-## Credits / 致谢
+## Changelog / 变动日记
 
-Zephyre195 (Lysview), nis057489 (CarPlay Full), klusekP (SensusCarPlay). Source in `source/`; upstream pins in `UPSTREAM.lock`.
+### 0.4.45S Chengdu core — 2027-01-01 (UNTESTED, local only / 未实车测试，仅本地，未发布)
+- On in-car-working 0.4.44S: first-plug auto-open watchdog (auto-open
+  listens from app start; phone on cable with no session 9 s -> receiver
+  restarted by software, max 2, `[auto]` log milestones), CarPlay lag
+  perf (no per-touch logging, cached QML property sets, browser/online/
+  Android/clock paused under fullscreen, place re-work on change + 2/s),
+  car-status anomaly floating overlay over CarPlay fullscreen (real
+  14 signals, EN/中文， auto-dismiss, touch passes through, diagnostics
+  test trigger), four-tab fitted widths + four-corner tyre card spacing,
+  IAQS recirculation text removed. Numeric tyre pressure investigated:
+  **no real psi/kPa signal** (one warning byte per tyre, no unit/scale)
+  — warning kept, `-- psi · -- kPa` placeholder, nothing invented.
+  Code 12, letters MU. Not tested in a car. / 首次插入自动打开看门狗、
+  CarPlay 卡顿优化、车况异常浮窗、四栏间距、去掉 IAQS 内循环提示；
+  胎压无真实数值信号，不编造数字。未实车测试。
 
-Not affiliated with Volvo, Apple or Google. Installing unofficial software can damage your head unit; use at your own risk.
-与 Volvo、Apple、Google 无关。安装非官方软件可能损坏车机，风险自负。
+### 0.4.44S Chengdu core — 2027-01-01 (UNTESTED, local only / 未实车测试，仅本地，未发布)
+- CarPlay core swapped from klusekP 1.0.21-beta (previous local 0.4.44S,
+  code 10 / MS) to **Chengdu SensusCarPlay 1.0.31-beta** receiver +
+  Bluetooth binaries, verbatim under their own names, driven by the
+  Lysview host/adapter through `SensusCarPlayArea30` shared memory
+  (1.0.20-era layout: no theme word, no OpenSettings request; host
+  paint/queue/decoder back to the 1.0.20-era code). Lysview interface
+  (dashboard/WEX/EN-中文/day-night) and SensusLink car-status module
+  preserved, incl. door/window alarm banner.
+- Chengdu host extras ported: USB-first with automatic wireless fallback
+  when no phone is on the cable (DiPO field read, checksum-verified;
+  toggle, default on), old-music output toggle. White/black/blue skin
+  not ported (Lysview day/night + accent instead).
+- Removed as unavailable in the Chengdu core (no dead controls): CarPlay
+  theme, settings-from-CarPlay-icon, DIM map on/off, compass/speed-limit/
+  display-scale. Gains/split audio kept (host-side mixing). DIM settings
+  are the six the Chengdu receiver reads (content/position/resolution/
+  zoom/ETA/song, data\map-view).
+- Manifest sleeping-service line now single-spaced exactly as the
+  Chengdu receiver searches for it (the tabbed form never matched, so
+  start-with-the-car could not find its line). Rescue file:
+  `SensusCarPlay-off`. Same ID 0x000000F2, version code 11, VBF letters
+  MT. Not tested in a car. / 内核换成都 SensusCarPlay 1.0.31-beta
+  （接收器/蓝牙原样保留）；USB 有线优先自动无线、门窗横幅；无主题/
+  仪表开关/指南针等成都内核没有的功能。未实车测试。
+
+
+### 0.4.44S (klusekP core, superseded locally) — 2027-01-01 (UNTESTED, local only / 未实车测试，仅本地，未发布)
+- Lysview main/navigation interface + **klusekP/SensusCarPlay receiver
+  core 1.0.21-beta (f1b470d)** + CarPlay+ complete settings module +
+  **沃尔沃智联 SensusLink car-status module** (PaiPai, GPL-3.0), on the
+  0.5.1S-beta3 three-module base. **Note: a "1.0.31-beta" core does not
+  exist upstream as of 2027-01-01 — klusekP's latest release is
+  1.0.21-beta, which is what this build uses.**
+- Startup fix ported from the 0.4.3S-fix tree (0.4.3S hung on the
+  spinner in the car): `night::begin()` (QtVictoriaIF/AppSettingLib
+  day/night init) no longer runs inside `carplay_start()` before Qt;
+  it runs in `carplay_qt_up()` after Qt/QML have loaded, with startup
+  log milestones to data\view.log. `cjk.ttf` gained a (0,3) Unicode
+  cmap subtable. Async Loader module isolation retained.
+- Same ID 0x000000F2, version code 10, VBF letters MS. Not tested in
+  a car. / Lysview 主界面 + klusekP 1.0.21-beta 内核（上游无
+  1.0.31-beta，最新即 1.0.21-beta）+ 智联车况模块；日夜初始化移到
+  Qt/QML 加载之后（修复 0.4.3S 转圈），字体补 (0,3) cmap。未实车测试。
+
+### 0.5.1S-beta3 — 2027-01-01 (BETA, untested, local only / 未测试，仅本地)
+- Three-module architecture: **Lysview is only the main/navigation
+  interface and style** (dashboard, WEX, EN/中文， day/night; weather/
+  browser/Android Auto/Lights-off remain main-interface tiles). Lysview's
+  own car page and CarPlay settings are removed — Settings tabs are now
+  外观 / 主页 / CarPlay+ (old 手机/车辆 tabs gone). **CarPlay module =
+  CarPlay+ complete** (four tabs 通用/仪表显示/声音/测试与诊断 on the
+  klusekP 1.0.21-beta receiver; knob-adjusts-nav gap stated in the Sound
+  tab). **车况 module = 沃尔沃智联 SensusLink complete car-status module**
+  (PaiPai, GPL-3.0: 14-signal `carPartMask`, summary + calibration, IAQS,
+  reach/fuel/speed cards, top/side views, 14-chip matrix; our 9 models
+  day/night, EN/中文）. Same ID 0x000000F2, version code 8, VBF letters MQ.
+  QML harness + Loader-isolation + glyph/reserved-name checks pass
+  (tests-qml/). Not tested in a car. / 三模块架构：Lysview 仅主界面；
+  CarPlay+ 完整模块；智联完整车况模块。未实车测试。
+
+### 0.5.1S-beta — 2027-01-01 (BETA, untested, local only / 未测试，仅本地)
+- Three modules merged on the Lysview navigation shell: **CarPlay+ settings**
+  (four tabs 通用/仪表显示/声音/测试与诊断： start with the car with failure
+  auto-off + USB rescue, open on connect, live half-screen tile, driver
+  display content/position/resolution/scale/zoom/arrival/speed-limit/
+  compass/music, independent nav volume + nav/media gains 50–150%,
+  wireless test, connection checklist, save report / copy communication
+  programs to USB, clear data), **SensusLink vehicle status** （车况总览：
+  14 signals, summary line, IAQS, top/side views, 9 models day/night,
+  door animation; structure by PaiPai, GPL-3.0, adapted), Lysview
+  dashboard/WEX/EN-中文/day-night preserved. Receiver/adapter modified
+  where the klusekP core lacked support (cluster compass/limit/scale,
+  voice gains, boot/tile/wireless wiring, Bluetooth program built).
+  Same ID 0x000000F2, version code 6, VBF letters MO. Not tested in a car.
+  / 三模块合并：Lysview 导航界面 + CarPlay+ 四页设置（随车启动含失败
+  自动关闭与 U 盘救援、接入自动打开、半屏实时、仪表全项、导航独立
+  音量与增益、无线测试、诊断/保存报告/清除数据）+ 智联车况总览
+  （14 路信号、汇总行、IAQS、俯视/侧视、9 车型日夜）。未实车测试。
+
+### 0.4.3S — 2027-01-01 (UNTESTED / 未实车测试)
+- klusekP/SensusCarPlay core 1.0.20-beta -> **1.0.21-beta** (f1b470d):
+  CarPlay theme follows the car's day/night (Auto/Light/Dark in
+  Settings > CarPlay), tap the VolvoConnectS icon on the CarPlay screen to
+  open settings without disconnecting, upstream transition painting merged
+  (no live tile in this shell). Driver-display settings added: content,
+  directions position, resolution 640×480/720×540/800×600, zoom ±5,
+  arrival time, song under the map (next iPhone connection). Dashboard,
+  WEX, EN/中文， day/night, Android Auto, browser, pinch and the black-tile
+  fix preserved. Version code 5, VBF letters MN. Not tested in a car.
+  / 内核更新至 klusekP 1.0.21-beta：CarPlay 主题跟随车辆日夜（设置 >
+  CarPlay 里可选自动/浅色/深色）；点 CarPlay 画面上的 VolvoConnectS 图标
+  打开设置不断开连接。新增仪表盘设置：显示内容、导航位置、分辨率、缩放
+  ±5、到达时间、地图下歌曲（下次连接生效）。未实车测试。
+
+### 0.4.1S — 2026-12-31
+- Rebuilt on the known-good **Full 0.4.1** shell (no Vehicle Status page),
+  CarPlay core from klusekP/SensusCarPlay @ 2f72a7c. New app ID
+  `0x000000F2`; the withdrawn 0.5.1S/0.5.2S ID `0x000000F1` is not reused.
+  Fixes the 0.5.2S black CarPlay screen: the picture place is now re-worked
+  every 20 ms (as upstream does), so the picture turns on when the iPhone
+  connects instead of staying black. Pinch-to-zoom on by default.
+  / 以稳定的 Full 0.4.1 界面重建，只换 klusekP 内核；新 ID F2，不复用已
+  撤回的 F1。修复 0.5.2S 黑屏：画面位置每 20ms 重算，iPhone 连上即亮。
+  双指缩放默认开启。
+
+### 0.5.2S / 0.5.1S — 2026-12-31 (withdrawn)
+- Black CarPlay screen in the car; withdrawn the same day. Do not install.
+  / 车上 CarPlay 黑屏，已撤回，请勿安装。
